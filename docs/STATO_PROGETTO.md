@@ -11,7 +11,7 @@ collegamento delle schermate.
 
 ## Sessione 12/12/2026 (branch `feat/backend-supabase-livelli`)
 
-- `supabase/migrations/`: schema completo (sedi, profili con livello, clienti, fornitori, articoli magazzino/expo,
+- `supabase/migrations/`: schema completo (sedi, profili con livello, clienti, aziende (cataloghi), articoli magazzino/expo,
   costi solo livello 3, vendite, righe, acconti rosso/verde, registro modifiche, notifiche interne, coda Telegram),
   regole RLS per livello e funzioni: `crea_vendita`, `registra_acconto`, `conferma_acconto` (solo 3),
   `aggiorna_logistica_riga` e `pianifica_consegna` (2+).
@@ -36,10 +36,12 @@ collegamento delle schermate.
 4. Decidere cosa tenere delle sezioni ereditate dal vecchio (assegni, provvigioni, fatture di acquisto): oggi non
    sono nel nuovo database.
 
+- **Azienda obbligatoria** su ogni articolo venduto (tabella `aziende`, i cataloghi: ALP, Frappi…). Per magazzino/expo
+  si prende dall'articolo; il venditore può aggiungere un'azienda nuova al volo, i doppioni sono bloccati.
+- Deciso: il livello 1 vede le vendite di **tutte** le sedi; nelle schermate la sede va mostrata ben in evidenza.
+
 ## Domande aperte
 
-- Il livello 1 deve vedere le vendite di **tutte** le sedi (oggi sì, serve per il saldo del cliente che torna in
-  un'altra sede) o solo della propria?
 - I prezzi di acquisto oggi li vede solo il livello 3: Tiziana, che fa gli ordini, deve vederli?
 - Quante sedi e quanti dipendenti per sede?
 

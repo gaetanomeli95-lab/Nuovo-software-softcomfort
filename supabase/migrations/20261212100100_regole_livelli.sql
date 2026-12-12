@@ -9,7 +9,7 @@
 alter table public.sedi enable row level security;
 alter table public.profili enable row level security;
 alter table public.clienti enable row level security;
-alter table public.fornitori enable row level security;
+alter table public.aziende enable row level security;
 alter table public.articoli enable row level security;
 alter table public.articoli_costi enable row level security;
 alter table public.vendite enable row level security;
@@ -56,16 +56,17 @@ create policy clienti_eliminazione on public.clienti for delete to authenticated
   using (private.livello() = 3);
 
 -- ---------------------------------------------------------------------------
--- Fornitori e articoli: tutti leggono (per scegliere la merce),
--- livello 2 e 3 gestiscono, solo livello 3 elimina.
+-- Aziende: tutti leggono e possono aggiungerne una nuova durante la vendita
+-- (il nome è unico, niente doppioni); modifica livello 2+, eliminazione livello 3.
+-- Articoli: tutti leggono (per scegliere la merce), livello 2 e 3 gestiscono.
 -- ---------------------------------------------------------------------------
-create policy fornitori_lettura on public.fornitori for select to authenticated
+create policy aziende_lettura on public.aziende for select to authenticated
   using (private.livello() >= 1);
-create policy fornitori_inserimento on public.fornitori for insert to authenticated
-  with check (private.livello() >= 2);
-create policy fornitori_modifica on public.fornitori for update to authenticated
+create policy aziende_inserimento on public.aziende for insert to authenticated
+  with check (private.livello() >= 1);
+create policy aziende_modifica on public.aziende for update to authenticated
   using (private.livello() >= 2) with check (private.livello() >= 2);
-create policy fornitori_eliminazione on public.fornitori for delete to authenticated
+create policy aziende_eliminazione on public.aziende for delete to authenticated
   using (private.livello() = 3);
 
 create policy articoli_lettura on public.articoli for select to authenticated

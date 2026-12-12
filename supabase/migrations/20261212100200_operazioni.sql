@@ -53,7 +53,8 @@ $$;
 --   "data": "yyyy-mm-dd" (solo livello 3), "indirizzo_consegna", "citta_consegna",
 --   "piano", "ascensore", "note", "trasporto", "sconto" (solo livello 3),
 --   "righe": [ { "origine": "magazzino"|"da_ordinare"|"expo",
---                "articolo_id", "codice", "descrizione", "fornitore_id",
+--                "articolo_id", "codice", "descrizione",
+--                "azienda_id" (obbligatoria; per magazzino/expo si prende dall'articolo se c'è),
 --                "quantita", "prezzo_unitario" } ],
 --   "acconto": { "importo", "metodo", "note", "incassato" (solo livello 3) }
 -- }
@@ -138,22 +139,23 @@ begin
 
     if r_origine = 'da_ordinare' then
       insert into public.vendita_righe (
-        vendita_id, posizione, origine, codice, descrizione, fornitore_id, quantita, prezzo_unitario
+        vendita_id, posizione, origine, codice, descrizione, azienda_id, quantita, prezzo_unitario
       ) values (
         v_id, pos, r_origine, nullif(btrim(riga ->> 'codice'), ''), r_desc,
-        nullif(riga ->> 'fornitore_id', '')::uuid, r_qta, coalesce(r_prezzo, 0)
+        nullif(riga ->> 'azienda_id', '')::uuid, r_qta, coalesce(r_prezzo, 0)
       );
     else
-      select id, codice, descrizione, fornitore_id, prezzo_vendita into art
+      select id, codice, descrizione, azienda_id, prezzo_vendita into art
       from public.articoli where id = nullif(riga ->> 'articolo_id', '')::uuid;
       if not found then
         raise exception 'Articolo di magazzino non trovato (riga %)', pos using errcode = 'P0002';
       end if;
       insert into public.vendita_righe (
-        vendita_id, posizione, origine, articolo_id, codice, descrizione, fornitore_id, quantita, prezzo_unitario
+        vendita_id, posizione, origine, articolo_id, codice, descrizione, azienda_id, quantita, prezzo_unitario
       ) values (
         v_id, pos, r_origine, art.id, art.codice, coalesce(r_desc, art.descrizione),
-        art.fornitore_id, r_qta, coalesce(r_prezzo, art.prezzo_vendita, 0)
+        coalesce(art.azienda_id, nullif(riga ->> 'azienda_id', '')::uuid),
+        r_qta, coalesce(r_prezzo, art.prezzo_vendita, 0)
       );
     end if;
   end loop;

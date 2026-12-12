@@ -27,8 +27,8 @@ update public.profili set attivo = true, sede_id = 'aaaaaaaa-0000-0000-0000-0000
 update public.profili set attivo = true, livello = 2 where nome = 'Tiziana';
 update public.profili set attivo = true, livello = 3 where nome = 'Ester';
 
-insert into public.fornitori (id, nome) values ('bbbbbbbb-0000-0000-0000-000000000001', 'Frappi');
-insert into public.articoli (id, codice, descrizione, fornitore_id, ubicazione, sede_id, quantita, prezzo_vendita) values
+insert into public.aziende (id, nome) values ('bbbbbbbb-0000-0000-0000-000000000001', 'Frappi');
+insert into public.articoli (id, codice, descrizione, azienda_id, ubicazione, sede_id, quantita, prezzo_vendita) values
   ('cccccccc-0000-0000-0000-000000000001', 'DIV01', 'Divano 3 posti grigio', 'bbbbbbbb-0000-0000-0000-000000000001', 'magazzino', null, 1, 1000),
   ('cccccccc-0000-0000-0000-000000000002', 'POL01', 'Poltrona relax expo', 'bbbbbbbb-0000-0000-0000-000000000001', 'expo', 'aaaaaaaa-0000-0000-0000-000000000001', 1, 500),
   ('cccccccc-0000-0000-0000-000000000003', 'MAT01', 'Materasso 160x190', null, 'magazzino', null, 5, 400);
@@ -51,7 +51,7 @@ insert into public._t values ('v1', public.crea_vendita('{
   "sconto": 500,
   "righe": [
     {"origine": "magazzino", "articolo_id": "cccccccc-0000-0000-0000-000000000001", "quantita": 1},
-    {"origine": "da_ordinare", "descrizione": "Cucina ALP 3,60 m", "fornitore_id": "bbbbbbbb-0000-0000-0000-000000000001", "quantita": 1, "prezzo_unitario": 2000}
+    {"origine": "da_ordinare", "descrizione": "Cucina ALP 3,60 m", "azienda_id": "bbbbbbbb-0000-0000-0000-000000000001", "quantita": 1, "prezzo_unitario": 2000}
   ],
   "acconto": {"importo": 300, "metodo": "contanti", "incassato": true}
 }'::jsonb));
@@ -137,15 +137,35 @@ do $$ begin
   exception when check_violation then null;
   end;
   begin
-    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"expo","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1}]}'::jsonb);
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"expo","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1,"azienda_id":"bbbbbbbb-0000-0000-0000-000000000001"}]}'::jsonb);
     raise exception 'DOVEVA FALLIRE: articolo di magazzino venduto come expo';
   exception when invalid_parameter_value then null;
   end;
   begin
     perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"da_ordinare","descrizione":"Letto","quantita":1,"prezzo_unitario":800}]}'::jsonb);
-    raise exception 'DOVEVA FALLIRE: da ordinare senza fornitore';
+    raise exception 'DOVEVA FALLIRE: da ordinare senza azienda';
   exception when check_violation then null;
   end;
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1}]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: articolo di magazzino senza azienda';
+  exception when check_violation then null;
+  end;
+  -- Il venditore aggiunge un'azienda nuova al volo; i doppioni sono bloccati.
+  insert into public.aziende (nome) values ('Mondo Convenienza');
+  begin
+    insert into public.aziende (nome) values ('  frappi ');
+    raise exception 'DOVEVA FALLIRE: azienda doppione';
+  exception when unique_violation then null;
+  end;
+  perform public.crea_vendita(jsonb_build_object(
+    'cliente_id', 'dddddddd-0000-0000-0000-000000000001',
+    'righe', jsonb_build_array(jsonb_build_object(
+      'origine', 'magazzino', 'articolo_id', 'cccccccc-0000-0000-0000-000000000003', 'quantita', 2,
+      'azienda_id', (select id from public.aziende where nome = 'Mondo Convenienza')))));
+  assert (select quantita from public.articoli where codice = 'MAT01') = 3, 'materassi scalati';
+  assert exists (select 1 from public.vendita_righe r join public.aziende a on a.id = r.azienda_id
+                 where r.codice = 'MAT01' and a.nome = 'Mondo Convenienza'), 'azienda indicata dal venditore';
 end $$;
 
 insert into public._t values ('v2', public.crea_vendita('{
@@ -167,7 +187,7 @@ declare
   divano uuid := (select id from public.vendita_righe where vendita_id = vid and origine = 'magazzino');
   n integer;
 begin
-  assert (select count(*) from public.notifiche where tipo = 'nuova_vendita') = 2, 'Tiziana vede gli avvisi delle nuove vendite';
+  assert (select count(*) from public.notifiche where tipo = 'nuova_vendita') = 3, 'Tiziana vede gli avvisi delle nuove vendite';
   assert (select count(*) from public.articoli_costi) = 0, 'livello 2 non vede i prezzi di acquisto';
   assert (select count(*) from public.registro_modifiche) = 0, 'livello 2 non vede il registro';
 
@@ -240,7 +260,7 @@ do $$
 declare testi text;
 begin
   select string_agg(testo, ' | ' order by id) into testi from private.coda_telegram;
-  assert (select count(*) from private.coda_telegram) = 4, 'messaggi in coda: ' || coalesce(testi, '');
+  assert (select count(*) from private.coda_telegram) = 5, 'messaggi in coda: ' || coalesce(testi, '');
   assert testi like '%Nuova vendita%Marco%' and testi like '%Nuovo acconto 200,00 € POS%' and testi like '%Consegnata la vendita%', testi;
   assert testi not like '%Ester%', 'azioni di Ester non notificate';
 end $$;

@@ -60,9 +60,10 @@ create table public.clienti (
   updated_at timestamptz not null default now()
 );
 
-create table public.fornitori (
+-- Aziende / cataloghi con cui si lavora (es. ALP, Frappi): ogni articolo venduto ne indica una.
+create table public.aziende (
   id uuid primary key default gen_random_uuid(),
-  nome text not null unique check (length(btrim(nome)) > 0),
+  nome text not null check (length(btrim(nome)) > 0),
   telefono text,
   email text,
   referente text,
@@ -72,12 +73,15 @@ create table public.fornitori (
   updated_at timestamptz not null default now()
 );
 
+-- Niente doppioni tipo "Frappi" / "frappi ".
+create unique index aziende_nome_unico on public.aziende (lower(btrim(nome)));
+
 -- Merce fisicamente presente: in magazzino o in esposizione (expo) in una sede.
 create table public.articoli (
   id uuid primary key default gen_random_uuid(),
   codice text,
   descrizione text not null check (length(btrim(descrizione)) > 0),
-  fornitore_id uuid references public.fornitori (id),
+  azienda_id uuid references public.aziende (id),
   ubicazione public.ubicazione_articolo not null default 'magazzino',
   sede_id uuid references public.sedi (id),
   posizione text,
@@ -131,7 +135,7 @@ create table public.vendita_righe (
   articolo_id uuid references public.articoli (id),
   codice text,
   descrizione text not null check (length(btrim(descrizione)) > 0),
-  fornitore_id uuid references public.fornitori (id),
+  azienda_id uuid references public.aziende (id),
   quantita integer not null check (quantita > 0),
   prezzo_unitario numeric(10, 2) not null check (prezzo_unitario >= 0),
   -- Logistica (solo livello 2 e 3). Per merce da magazzino/expo
@@ -145,7 +149,7 @@ create table public.vendita_righe (
   note_logistica text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint da_ordinare_con_fornitore check (origine <> 'da_ordinare' or fornitore_id is not null),
+  constraint azienda_obbligatoria check (azienda_id is not null),
   constraint disponibile_con_articolo check (origine = 'da_ordinare' or articolo_id is not null)
 );
 create index vendita_righe_vendita_idx on public.vendita_righe (vendita_id);
@@ -293,7 +297,7 @@ $$;
 
 create trigger profili_updated before update on public.profili for each row execute function private.tocca_updated_at();
 create trigger clienti_updated before update on public.clienti for each row execute function private.tocca_updated_at();
-create trigger fornitori_updated before update on public.fornitori for each row execute function private.tocca_updated_at();
+create trigger aziende_updated before update on public.aziende for each row execute function private.tocca_updated_at();
 create trigger articoli_updated before update on public.articoli for each row execute function private.tocca_updated_at();
 create trigger vendite_updated before update on public.vendite for each row execute function private.tocca_updated_at();
 create trigger vendita_righe_updated before update on public.vendita_righe for each row execute function private.tocca_updated_at();
