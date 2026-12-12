@@ -29,9 +29,16 @@ collegamento delle schermate.
    solo avvisi voluti (funzioni RPC con controllo di livello interno, tabelle `private` senza accesso).
    Da fare: **disattivare le iscrizioni libere** (Authentication → Sign In / Providers), creare sedi e account
    (password provvisoria, cambio al primo accesso), verifica in due passaggi sugli account livello 3.
-2. **Schermate:** login Supabase con livello; menu per livello (1: Nuova vendita, Vendite, Clienti; 2: + Logistica,
-   Magazzino, avvisi in tempo reale; 3: + Acconti da confermare, Registro modifiche, Utenti, riepiloghi economici).
-   Nuova vendita con i tre pulsanti Magazzino / Da ordinare / Expo. Lista "venduto, da consegnare" per Tiziana.
+2. **Schermate (in corso).** Fatto: `src/nuovo/` (si attiva solo con `VITE_SUPABASE_URL` e
+   `VITE_SUPABASE_PUBLISHABLE_KEY`, altrimenti resta la demo), accesso con **nome utente** (email interna
+   `@utenti.softcomfort.invalid`, nessuna casella condivisa) o email vera per il livello 3, cambio password
+   obbligatorio al primo accesso, uscita dopo 30 minuti di inattività, menu per livello, pagina **Utenti e sedi**
+   (edge function `gestisci-utenti`: crea account / nuova password provvisoria; l'ultimo admin non si può
+   disattivare). Variabili Supabase impostate su Vercel solo per l'anteprima del branch.
+   Da fare: Nuova vendita (Magazzino / Da ordinare / Expo, azienda, acconto), Vendite + saldo, Clienti,
+   Logistica (incl. "venduto, da consegnare"), Magazzino/Aziende, Acconti da confermare, Registro, Riepiloghi.
+   **Primo account amministratore:** va creato da Gaetano nel pannello Supabase (Authentication → Users →
+   Add user, con "Auto confirm"), poi portato a livello 3 attivo via SQL; da lì gli altri si creano dalla pagina.
 3. **Telegram:** bot per Ester + funzione del server che svuota `private.coda_telegram`. Il token del bot lo inserisce
    Gaetano nelle impostazioni segrete di Supabase, mai nel codice.
 4. Decidere cosa tenere delle sezioni ereditate dal vecchio (assegni, provvigioni, fatture di acquisto): oggi non
