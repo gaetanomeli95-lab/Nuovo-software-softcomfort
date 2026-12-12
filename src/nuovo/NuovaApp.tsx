@@ -18,6 +18,8 @@ import { UtentiPage } from '@/nuovo/pagine/UtentiPage';
 import { AziendePage } from '@/nuovo/pagine/AziendePage';
 import { MagazzinoPage } from '@/nuovo/pagine/MagazzinoPage';
 import { NuovaVenditaPage } from '@/nuovo/pagine/NuovaVenditaPage';
+import { VenditePage } from '@/nuovo/pagine/VenditePage';
+import { VenditaDettaglioPage } from '@/nuovo/pagine/VenditaDettaglioPage';
 import { SEZIONI_MENU, livelloMinimoPer } from '@/nuovo/livelli';
 
 const queryClient = new QueryClient({
@@ -45,6 +47,7 @@ function Instradamento() {
     '/aziende': <AziendePage />,
     '/magazzino': <MagazzinoPage />,
     '/vendite/nuova': <NuovaVenditaPage />,
+    '/vendite': <VenditePage />,
   };
   const voci = SEZIONI_MENU.flatMap((s) => s.voci).filter((v) => v.to !== '/');
 
@@ -63,6 +66,7 @@ function Instradamento() {
             }
           />
         ))}
+        <Route path="vendite/:id" element={<VenditaDettaglioPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -321,11 +321,11 @@ export function NuovaVenditaPage() {
       if (error) throw error;
       return data as string;
     },
-    onSuccess: () => {
+    onSuccess: (idVendita) => {
       toast.success('Vendita salvata');
       void qc.invalidateQueries({ queryKey: ['articoli'] });
       void qc.invalidateQueries({ queryKey: ['vendite'] });
-      navigate('/vendite');
+      navigate(idVendita ? `/vendite/${idVendita}` : '/vendite');
     },
     onError: (e) => {
       toast.error(messaggioErrore(e, 'Salvataggio non riuscito: controlla i dati e riprova'));

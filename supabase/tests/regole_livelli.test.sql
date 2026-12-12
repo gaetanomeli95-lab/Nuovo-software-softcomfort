@@ -262,8 +262,9 @@ begin
 
   update public.vendite set stato = 'annullata' where id = v2;
   assert (select quantita from public.articoli where codice = 'POL01') = 1, 'annullamento rimette la poltrona in expo';
-  update public.vendite set stato = 'pronta' where id = v2;
+  update public.vendite set stato = 'da_ordinare' where id = v2;
   assert (select quantita from public.articoli where codice = 'POL01') = 0, 'riattivazione riprende la poltrona';
+  assert (select stato from public.vendite where id = v2) = 'pronta', 'riattivazione ricalcola lo stato';
 end $$;
 
 -- Non si può restare senza amministrazione.
