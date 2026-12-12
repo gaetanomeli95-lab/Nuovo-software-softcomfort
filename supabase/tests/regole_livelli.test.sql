@@ -1,0 +1,278 @@
+-- Prove delle regole dei livelli. Si eseguono su un database locale con
+-- supabase_stub.sql + migrazioni (vedi supabase/tests/esegui.sh).
+\set ON_ERROR_STOP 1
+\set QUIET 1
+
+-- ---------------------------------------------------------------------------
+-- Dati di prova (come amministratore del database)
+-- ---------------------------------------------------------------------------
+insert into public.sedi (id, nome) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Sede Centro'),
+  ('aaaaaaaa-0000-0000-0000-000000000002', 'Ponte Ammiraglio');
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('11111111-0000-0000-0000-000000000001', 'marco@prova.it', '{"nome":"Marco"}'),
+  ('11111111-0000-0000-0000-000000000002', 'stefania@prova.it', '{"nome":"Stefania"}'),
+  ('11111111-0000-0000-0000-000000000003', 'tiziana@prova.it', '{"nome":"Tiziana"}'),
+  ('11111111-0000-0000-0000-000000000004', 'ester@prova.it', '{"nome":"Ester"}'),
+  ('11111111-0000-0000-0000-000000000005', 'nuovo@prova.it', '{"nome":"Nuovo"}');
+
+-- Il trigger ha creato i profili come livello 1 non attivi.
+do $$ begin
+  assert (select count(*) from public.profili where not attivo and livello = 1) = 5, 'profili creati non attivi';
+end $$;
+
+update public.profili set attivo = true, sede_id = 'aaaaaaaa-0000-0000-0000-000000000001' where nome = 'Marco';
+update public.profili set attivo = true, sede_id = 'aaaaaaaa-0000-0000-0000-000000000002' where nome = 'Stefania';
+update public.profili set attivo = true, livello = 2 where nome = 'Tiziana';
+update public.profili set attivo = true, livello = 3 where nome = 'Ester';
+
+insert into public.fornitori (id, nome) values ('bbbbbbbb-0000-0000-0000-000000000001', 'Frappi');
+insert into public.articoli (id, codice, descrizione, fornitore_id, ubicazione, sede_id, quantita, prezzo_vendita) values
+  ('cccccccc-0000-0000-0000-000000000001', 'DIV01', 'Divano 3 posti grigio', 'bbbbbbbb-0000-0000-0000-000000000001', 'magazzino', null, 1, 1000),
+  ('cccccccc-0000-0000-0000-000000000002', 'POL01', 'Poltrona relax expo', 'bbbbbbbb-0000-0000-0000-000000000001', 'expo', 'aaaaaaaa-0000-0000-0000-000000000001', 1, 500),
+  ('cccccccc-0000-0000-0000-000000000003', 'MAT01', 'Materasso 160x190', null, 'magazzino', null, 5, 400);
+insert into public.articoli_costi (articolo_id, prezzo_acquisto) values ('cccccccc-0000-0000-0000-000000000001', 450);
+insert into public.clienti (id, nome, telefono) values ('dddddddd-0000-0000-0000-000000000001', 'Rossi Mario', '333 1234567');
+
+-- Utilità: ultima vendita creata (letta come amministratore del database).
+create table public._t (chiave text primary key, valore uuid);
+grant all on public._t to authenticated;
+alter table public._t disable row level security;
+
+\echo '--- Livello 1 (Marco): nuova vendita con magazzino + da ordinare + acconto'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000001', false);
+set role authenticated;
+
+insert into public._t values ('v1', public.crea_vendita('{
+  "cliente_id": "dddddddd-0000-0000-0000-000000000001",
+  "sede_id": "aaaaaaaa-0000-0000-0000-000000000002",
+  "data": "2020-01-01",
+  "sconto": 500,
+  "righe": [
+    {"origine": "magazzino", "articolo_id": "cccccccc-0000-0000-0000-000000000001", "quantita": 1},
+    {"origine": "da_ordinare", "descrizione": "Cucina ALP 3,60 m", "fornitore_id": "bbbbbbbb-0000-0000-0000-000000000001", "quantita": 1, "prezzo_unitario": 2000}
+  ],
+  "acconto": {"importo": 300, "metodo": "contanti", "incassato": true}
+}'::jsonb));
+
+do $$
+declare v record;
+begin
+  select * into v from public.vendite_riepilogo where id = (select valore from public._t where chiave = 'v1');
+  assert v.numero = extract(year from current_date)::text || '-0001', 'numero progressivo: ' || v.numero;
+  assert v.data = current_date, 'il livello 1 non può cambiare la data';
+  assert v.sede_id = 'aaaaaaaa-0000-0000-0000-000000000001', 'il livello 1 vende solo nella propria sede';
+  assert v.sconto = 0, 'il livello 1 non può fare sconti';
+  assert v.totale = 3000, 'totale ' || v.totale;
+  assert v.acconti_da_incassare = 300 and v.acconti_incassati = 0, 'acconto del livello 1 sempre rosso';
+  assert v.residuo = 2700, 'residuo ' || v.residuo;
+  assert v.stato = 'da_ordinare', 'stato iniziale ' || v.stato;
+  assert (select quantita from public.articoli where codice = 'DIV01') = 0, 'divano scalato dal magazzino';
+end $$;
+
+\echo '--- Livello 1: non può modificare, cancellare, confermare o vedere dati riservati'
+do $$
+declare n integer;
+begin
+  update public.vendite set trasporto = 999; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha modificato una vendita';
+  update public.acconti set importo = 1, stato = 'incassato'; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha modificato un acconto';
+  delete from public.vendita_righe; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha cancellato righe';
+  delete from public.acconti; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha cancellato acconti';
+  update public.articoli set quantita = 100; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha cambiato il magazzino';
+  update public.profili set livello = 3 where id = auth.uid(); get diagnostics n = row_count;
+  assert n = 0, 'livello 1 si è promosso da solo';
+  assert (select count(*) from public.articoli_costi) = 0, 'livello 1 vede i prezzi di acquisto';
+  assert (select count(*) from public.registro_modifiche) = 0, 'livello 1 vede il registro';
+  assert (select count(*) from public.notifiche) = 0, 'livello 1 vede le notifiche interne';
+end $$;
+
+do $$ begin
+  begin
+    insert into public.vendite (numero, sede_id, cliente_id) values ('X', 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001');
+    raise exception 'DOVEVA FALLIRE: inserimento diretto vendita';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.acconti (vendita_id, importo, metodo, stato)
+    values ((select valore from public._t where chiave = 'v1'), 50, 'contanti', 'incassato');
+    raise exception 'DOVEVA FALLIRE: acconto verde dal livello 1';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.conferma_acconto((select id from public.acconti limit 1));
+    raise exception 'DOVEVA FALLIRE: conferma acconto livello 1';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.aggiorna_logistica_riga((select id from public.vendita_righe limit 1), true);
+    raise exception 'DOVEVA FALLIRE: logistica livello 1';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+\echo '--- Livello 1: anagrafica clienti e acconto in un secondo momento'
+do $$
+declare n integer; acc uuid;
+begin
+  insert into public.clienti (nome, telefono) values ('Bianchi Anna', '320 000000');
+  update public.clienti set telefono = '320 111111' where nome = 'Bianchi Anna'; get diagnostics n = row_count;
+  assert n = 1, 'livello 1 deve poter aggiornare l''anagrafica';
+  acc := public.registra_acconto((select valore from public._t where chiave = 'v1'), 200, 'pos', 'saldo parziale');
+  assert (select stato from public.acconti where id = acc) = 'da_incassare', 'acconto successivo rosso';
+  assert (select residuo from public.vendite_riepilogo where id = (select valore from public._t where chiave = 'v1')) = 2500, 'residuo dopo secondo acconto';
+end $$;
+
+\echo '--- Livello 1 (Stefania, altra sede): non può vendere un pezzo già venduto'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000002', false);
+do $$ begin
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000001","quantita":1}]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: venduto due volte';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"expo","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1}]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: articolo di magazzino venduto come expo';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"da_ordinare","descrizione":"Letto","quantita":1,"prezzo_unitario":800}]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: da ordinare senza fornitore';
+  exception when check_violation then null;
+  end;
+end $$;
+
+insert into public._t values ('v2', public.crea_vendita('{
+  "cliente_id": "dddddddd-0000-0000-0000-000000000001",
+  "righe": [{"origine": "expo", "articolo_id": "cccccccc-0000-0000-0000-000000000002", "quantita": 1, "prezzo_unitario": 450}]
+}'::jsonb));
+do $$ begin
+  assert (select quantita from public.articoli where codice = 'POL01') = 0, 'poltrona expo scalata';
+  assert (select sede_id from public.vendite where id = (select valore from public._t where chiave = 'v2')) = 'aaaaaaaa-0000-0000-0000-000000000002', 'sede di Stefania';
+  assert (select stato from public.vendite where id = (select valore from public._t where chiave = 'v2')) = 'pronta', 'vendita solo da expo è subito pronta';
+end $$;
+
+\echo '--- Livello 2 (Tiziana): avvisi e logistica'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000003', false);
+do $$
+declare
+  vid uuid := (select valore from public._t where chiave = 'v1');
+  cucina uuid := (select id from public.vendita_righe where vendita_id = vid and origine = 'da_ordinare');
+  divano uuid := (select id from public.vendita_righe where vendita_id = vid and origine = 'magazzino');
+  n integer;
+begin
+  assert (select count(*) from public.notifiche where tipo = 'nuova_vendita') = 2, 'Tiziana vede gli avvisi delle nuove vendite';
+  assert (select count(*) from public.articoli_costi) = 0, 'livello 2 non vede i prezzi di acquisto';
+  assert (select count(*) from public.registro_modifiche) = 0, 'livello 2 non vede il registro';
+
+  begin
+    perform public.aggiorna_logistica_riga(cucina, consegnato => true);
+    raise exception 'DOVEVA FALLIRE: consegnata merce non arrivata';
+  exception when check_violation then null;
+  end;
+
+  perform public.aggiorna_logistica_riga(cucina, ordinato => true);
+  assert (select stato from public.vendite where id = vid) = 'ordinato', 'stato ordinato';
+  assert (select ordinato_il from public.vendita_righe where id = cucina) = current_date, 'data ordine automatica';
+
+  perform public.aggiorna_logistica_riga(cucina, arrivato => true);
+  assert (select stato from public.vendite where id = vid) = 'pronta', 'stato pronta';
+
+  perform public.pianifica_consegna(vid, current_date + 7, '9:00-11:00', 'Terzo piano, citofono Rossi');
+  assert (select data_consegna_prevista from public.vendite where id = vid) = current_date + 7, 'consegna pianificata';
+
+  perform public.aggiorna_logistica_riga(divano, consegnato => true);
+  perform public.aggiorna_logistica_riga(cucina, consegnato => true);
+  assert (select stato from public.vendite where id = vid) = 'consegnata', 'stato consegnata';
+  assert (select quantita from public.articoli where codice = 'DIV01') = 0, 'la consegna non rimette il divano in magazzino';
+
+  update public.acconti set stato = 'incassato'; get diagnostics n = row_count;
+  assert n = 0, 'livello 2 ha modificato acconti';
+  update public.vendite set sconto = 100; get diagnostics n = row_count;
+  assert n = 0, 'livello 2 ha modificato una vendita';
+  begin
+    perform public.conferma_acconto((select id from public.acconti limit 1));
+    raise exception 'DOVEVA FALLIRE: conferma acconto livello 2';
+  exception when insufficient_privilege then null;
+  end;
+
+  insert into public.articoli (codice, descrizione, quantita, prezzo_vendita) values ('MAT02', 'Materasso 80x190', 3, 250);
+end $$;
+
+\echo '--- Livello 3 (Ester): conferma, correzione con registro, annullamento'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
+do $$
+declare
+  vid uuid := (select valore from public._t where chiave = 'v1');
+  v2 uuid := (select valore from public._t where chiave = 'v2');
+  acc uuid := (select id from public.acconti where vendita_id = vid and importo = 300);
+  reg record;
+begin
+  perform public.conferma_acconto(acc);
+  assert (select stato from public.acconti where id = acc) = 'incassato', 'acconto verde';
+  assert (select incassato_da from public.acconti where id = acc) = auth.uid(), 'incassato da Ester';
+
+  -- "Ho sbagliato: l'acconto da 200 era 150"
+  update public.acconti set importo = 150 where vendita_id = vid and importo = 200;
+  select * into reg from public.registro_modifiche
+   where tabella = 'acconti' and azione = 'update' and prima ? 'importo' order by id desc limit 1;
+  assert reg.utente_nome = 'Ester', 'registro: chi';
+  assert (reg.prima ->> 'importo')::numeric = 200 and (reg.dopo ->> 'importo')::numeric = 150, 'registro: da quanto a quanto';
+
+  assert (select count(*) from public.articoli_costi) = 1, 'livello 3 vede i prezzi di acquisto';
+
+  update public.vendite set stato = 'annullata' where id = v2;
+  assert (select quantita from public.articoli where codice = 'POL01') = 1, 'annullamento rimette la poltrona in expo';
+  update public.vendite set stato = 'pronta' where id = v2;
+  assert (select quantita from public.articoli where codice = 'POL01') = 0, 'riattivazione riprende la poltrona';
+end $$;
+
+reset role;
+
+\echo '--- Telegram: arrivano le azioni di livello 1 e 2, non quelle di Ester'
+do $$
+declare testi text;
+begin
+  select string_agg(testo, ' | ' order by id) into testi from private.coda_telegram;
+  assert (select count(*) from private.coda_telegram) = 4, 'messaggi in coda: ' || coalesce(testi, '');
+  assert testi like '%Nuova vendita%Marco%' and testi like '%Nuovo acconto 200,00 € POS%' and testi like '%Consegnata la vendita%', testi;
+  assert testi not like '%Ester%', 'azioni di Ester non notificate';
+end $$;
+
+\echo '--- Account non attivo e visitatore non collegato'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000005', false);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.clienti) = 0, 'account non attivo vede i clienti';
+  assert (select count(*) from public.vendite_riepilogo) = 0, 'account non attivo vede le vendite';
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: vendita da account non attivo';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.vendite;
+    raise exception 'DOVEVA FALLIRE: anon legge le vendite';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.crea_vendita('{}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: anon crea vendite';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+\echo 'TUTTE LE PROVE SUPERATE'
