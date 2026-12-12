@@ -37,8 +37,13 @@ collegamento delle schermate.
    disattivare). Variabili Supabase impostate su Vercel solo per l'anteprima del branch.
    Da fare: Nuova vendita (Magazzino / Da ordinare / Expo, azienda, acconto), Vendite + saldo, Clienti,
    Logistica (incl. "venduto, da consegnare"), Magazzino/Aziende, Acconti da confermare, Registro, Riepiloghi.
-   **Primo account amministratore:** va creato da Gaetano nel pannello Supabase (Authentication → Users →
-   Add user, con "Auto confirm"), poi portato a livello 3 attivo via SQL; da lì gli altri si creano dalla pagina.
+   **Verificato in reale (12/12):** Gaetano entra come livello 3 (email vera); creato dalla pagina l'account
+   livello 1 di Virginia Saccone (sede Bagheria), che è entrata col solo nome utente e ha cambiato la password.
+   Lezione: i progetti Supabase recenti **non danno GRANT automatici** sulle tabelle nuove → migrazione 0600 e
+   stub di prova allineato. Ogni tabella nuova va aggiunta ai GRANT espliciti.
+   **Ordine concordato per le pagine:** 1) Aziende + Magazzino/Expo (livello 2), 2) Nuova vendita,
+   3) Vendite + scheda cliente con residuo, 4) Ordini e consegne di Tiziana con avvisi in tempo reale,
+   5) Acconti da confermare, Registro, Riepiloghi (livello 3), 6) Telegram.
 3. **Telegram:** bot per Ester + funzione del server che svuota `private.coda_telegram`. Il token del bot lo inserisce
    Gaetano nelle impostazioni segrete di Supabase, mai nel codice.
 4. Decidere cosa tenere delle sezioni ereditate dal vecchio (assegni, provvigioni, fatture di acquisto): oggi non
