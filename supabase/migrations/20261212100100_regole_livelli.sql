@@ -470,4 +470,5 @@ left join lateral (
   from public.acconti where vendita_id = v.id
 ) a on true;
 
+revoke all on public.vendite_riepilogo from anon;
 grant select on public.vendite_riepilogo to authenticated;

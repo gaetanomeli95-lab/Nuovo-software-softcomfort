@@ -24,10 +24,11 @@ collegamento delle schermate.
 
 ## Prossimi passi
 
-1. **Progetto Supabase:** Gaetano crea un account con un'email dedicata a Soft Comfort (il suo account personale ha
-   già 2 progetti gratuiti), progetto "Soft Comfort" in eu-central-1, e collega il connettore. Poi: applicare le
-   migrazioni, **disattivare le iscrizioni libere** (gli account li crea l'amministrazione), controllare gli
-   avvisi di sicurezza, creare sedi e account (password provvisoria, ognuno la cambia al primo accesso).
+1. **Progetto Supabase: FATTO (12/12).** Organizzazione "softcomfort gestionale" (account dedicato), progetto
+   `vlvmwlwzxnnizwhscvfn`, regione eu-west-1 (Irlanda). Migrazioni 0000–0300 applicate; advisor di sicurezza: restano
+   solo avvisi voluti (funzioni RPC con controllo di livello interno, tabelle `private` senza accesso).
+   Da fare: **disattivare le iscrizioni libere** (Authentication → Sign In / Providers), creare sedi e account
+   (password provvisoria, cambio al primo accesso), verifica in due passaggi sugli account livello 3.
 2. **Schermate:** login Supabase con livello; menu per livello (1: Nuova vendita, Vendite, Clienti; 2: + Logistica,
    Magazzino, avvisi in tempo reale; 3: + Acconti da confermare, Registro modifiche, Utenti, riepiloghi economici).
    Nuova vendita con i tre pulsanti Magazzino / Da ordinare / Expo. Lista "venduto, da consegnare" per Tiziana.
