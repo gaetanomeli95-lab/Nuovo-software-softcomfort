@@ -22,6 +22,7 @@ import { VenditePage } from '@/nuovo/pagine/VenditePage';
 import { VenditaDettaglioPage } from '@/nuovo/pagine/VenditaDettaglioPage';
 import { LogisticaPage } from '@/nuovo/pagine/LogisticaPage';
 import { AccontiDaConfermarePage } from '@/nuovo/pagine/AccontiDaConfermarePage';
+import { RiepiloghiPage } from '@/nuovo/pagine/RiepiloghiPage';
 import { SEZIONI_MENU, livelloMinimoPer } from '@/nuovo/livelli';
 
 const queryClient = new QueryClient({
@@ -52,6 +53,7 @@ function Instradamento() {
     '/vendite': <VenditePage />,
     '/logistica': <LogisticaPage />,
     '/incassi': <AccontiDaConfermarePage />,
+    '/riepiloghi': <RiepiloghiPage />,
   };
   const voci = SEZIONI_MENU.flatMap((s) => s.voci).filter((v) => v.to !== '/');
 

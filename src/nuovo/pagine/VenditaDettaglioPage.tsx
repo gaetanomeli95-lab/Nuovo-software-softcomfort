@@ -16,6 +16,7 @@ import { SELECT_CLASSE, euro, messaggioErrore } from '@/nuovo/dati';
 import { ETICHETTA_ORIGINE } from './venditaBozza';
 import { ETICHETTA_METODO, dataBreve, useVendita, type Acconto, type RigaVendita } from '@/nuovo/vendite';
 import { SedeBadge, StatoBadge } from './VenditePage';
+import { idSaldo } from '@/nuovo/riepiloghi';
 
 const COLORE_ORIGINE = {
   magazzino: 'border-emerald-300 bg-emerald-50 text-emerald-800',
@@ -140,6 +141,7 @@ export function VenditaDettaglioPage() {
   const righe = q.data!.righe;
   const acconti = q.data!.acconti;
   const chiusa = v.stato === 'annullata' || v.stato === 'chiusa';
+  const saldoId = idSaldo(v.totale, acconti);
   const puoLogistica = livello >= 2 && !chiusa;
 
   return (
@@ -243,11 +245,12 @@ export function VenditaDettaglioPage() {
       </Card>
 
       <Card className="p-4">
-        <h2 className="mb-3 flex items-center gap-2 font-semibold"><CircleDollarSign className="h-4 w-4" /> Acconti</h2>
+        <h2 className="mb-3 flex items-center gap-2 font-semibold"><CircleDollarSign className="h-4 w-4" /> Acconti e saldo</h2>
         <ul className="space-y-2">
           {acconti.map((a) => (
             <li key={a.id} className={cn('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2', a.stato === 'incassato' ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50')}>
               <div className="text-sm">
+                {a.id === saldoId && <span className="mr-2 rounded bg-foreground px-1.5 py-0.5 text-xs font-bold text-background">SALDO</span>}
                 <b>{euro(a.importo)}</b> · {ETICHETTA_METODO[a.metodo] ?? a.metodo} · {dataBreve(a.data)}
                 {a.note && <span className="text-muted-foreground"> · {a.note}</span>}
                 <span className={cn('ml-2 rounded-full px-2 py-0.5 text-xs font-bold', a.stato === 'incassato' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')}>
@@ -280,10 +283,13 @@ export function VenditaDettaglioPage() {
         </ul>
 
         {!chiusa && v.residuo > 0 && (
-          <div className="mt-4 grid gap-2 border-t pt-4 sm:grid-cols-[8rem_10rem_1fr_auto] sm:items-end">
+          <div className="mt-4 grid gap-2 border-t pt-4 sm:grid-cols-[10rem_10rem_1fr_auto] sm:items-end">
             <div className="space-y-1.5">
-              <Label htmlFor="na-importo">Nuovo acconto €</Label>
+              <Label htmlFor="na-importo">Acconto o saldo €</Label>
               <Input id="na-importo" type="number" min={0} step="0.01" value={nuovoAcconto.importo} onChange={(e) => setNuovoAcconto({ ...nuovoAcconto, importo: e.target.value })} />
+              <button type="button" className="text-xs font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setNuovoAcconto({ ...nuovoAcconto, importo: String(v.residuo) })}>
+                Salda tutto ({euro(v.residuo)})
+              </button>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="na-metodo">Come</Label>
