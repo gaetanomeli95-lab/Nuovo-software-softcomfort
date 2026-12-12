@@ -189,6 +189,26 @@ export function AccountNonAttivoPage() {
   );
 }
 
+export function ErroreProfiloPage() {
+  const { esci, ricarica } = useSessione();
+  return (
+    <Cornice
+      titolo="Collegamento non riuscito"
+      descrizione="Sei entrato, ma non è stato possibile leggere il tuo profilo dal server."
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Controlla la connessione internet e premi “Riprova”. Se il problema continua, avvisa chi gestisce il gestionale.
+        </p>
+        <Button className="w-full" onClick={() => void ricarica()}>Riprova</Button>
+        <Button variant="ghost" className="w-full" onClick={() => void esci()}>
+          <LogOut className="mr-2 h-4 w-4" /> Esci
+        </Button>
+      </div>
+    </Cornice>
+  );
+}
+
 export function CaricamentoPage() {
   return (
     <div className="softcomfort-shell flex min-h-screen items-center justify-center text-[#f8f4ee]" role="status">

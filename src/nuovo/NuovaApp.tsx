@@ -9,6 +9,7 @@ import {
   AccountNonAttivoPage,
   CambioPasswordPage,
   CaricamentoPage,
+  ErroreProfiloPage,
 } from '@/nuovo/auth/SchermateAccesso';
 import { NuovoLayout } from '@/nuovo/layout/NuovoLayout';
 import { InizioPage } from '@/nuovo/pagine/InizioPage';
@@ -34,6 +35,7 @@ function Instradamento() {
   if (stato === 'anonimo') return <AccessoPage />;
   if (stato === 'cambio_password') return <CambioPasswordPage />;
   if (stato === 'non_attivo') return <AccountNonAttivoPage />;
+  if (stato === 'errore') return <ErroreProfiloPage />;
 
   const PAGINE_PRONTE: Record<string, ReactNode> = {
     '/utenti': <UtentiPage />,

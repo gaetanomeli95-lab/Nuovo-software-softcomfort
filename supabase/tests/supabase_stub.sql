@@ -20,7 +20,6 @@ grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 grant usage on schema public to anon, authenticated, service_role;
 
--- Come in Supabase: privilegi di default ampi, la protezione la fa RLS.
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- Come nei progetti Supabase recenti: NESSUN privilegio automatico sulle tabelle
+-- nuove per i ruoli dell'API. Le migrazioni devono dare i GRANT esplicitamente.
+-- (Le funzioni invece restano eseguibili da PUBLIC come in PostgreSQL.)

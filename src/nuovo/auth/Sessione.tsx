@@ -29,6 +29,8 @@ export type StatoSessione =
   | 'cambio_password'
   /** Account creato ma non (più) attivo. */
   | 'non_attivo'
+  /** Il profilo non si è potuto leggere (rete o permessi): non è la stessa cosa di "non attivo". */
+  | 'errore'
   | 'attivo';
 
 interface SessioneCtx {
@@ -87,6 +89,7 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
   });
   const profilo = utenteId ? profiloQuery.data ?? null : null;
   const caricandoProfilo = Boolean(utenteId) && profiloQuery.isPending;
+  const profiloInErrore = Boolean(utenteId) && profiloQuery.isError;
 
   const caricaProfilo = useCallback(async () => {
     await profiloQuery.refetch();
@@ -121,9 +124,10 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
     if (session === null) return 'anonimo';
     if (deveCambiarePassword(session)) return 'cambio_password';
     if (caricandoProfilo && !profilo) return 'caricamento';
+    if (profiloInErrore) return 'errore';
     if (!profilo || !profilo.attivo) return 'non_attivo';
     return 'attivo';
-  }, [session, profilo, caricandoProfilo]);
+  }, [session, profilo, caricandoProfilo, profiloInErrore]);
 
   const value = useMemo<SessioneCtx>(
     () => ({
