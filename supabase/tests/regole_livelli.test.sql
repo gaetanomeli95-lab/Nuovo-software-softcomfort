@@ -15,11 +15,12 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-0000-0000-0000-000000000002', 'stefania@prova.it', '{"nome":"Stefania"}'),
   ('11111111-0000-0000-0000-000000000003', 'tiziana@prova.it', '{"nome":"Tiziana"}'),
   ('11111111-0000-0000-0000-000000000004', 'ester@prova.it', '{"nome":"Ester"}'),
-  ('11111111-0000-0000-0000-000000000005', 'nuovo@prova.it', '{"nome":"Nuovo"}');
+  ('11111111-0000-0000-0000-000000000005', 'nuovo@utenti.softcomfort.invalid', '{"nome":"Nuovo"}');
 
 -- Il trigger ha creato i profili come livello 1 non attivi.
 do $$ begin
   assert (select count(*) from public.profili where not attivo and livello = 1) = 5, 'profili creati non attivi';
+  assert (select accesso from public.profili where nome = 'Marco') = 'marco@prova.it', 'accesso con email vera';
 end $$;
 
 update public.profili set attivo = true, sede_id = 'aaaaaaaa-0000-0000-0000-000000000001' where nome = 'Marco';
@@ -251,6 +252,24 @@ begin
   assert (select quantita from public.articoli where codice = 'POL01') = 1, 'annullamento rimette la poltrona in expo';
   update public.vendite set stato = 'pronta' where id = v2;
   assert (select quantita from public.articoli where codice = 'POL01') = 0, 'riattivazione riprende la poltrona';
+end $$;
+
+-- Non si può restare senza amministrazione.
+do $$ begin
+  begin
+    update public.profili set attivo = false where id = auth.uid();
+    raise exception 'DOVEVA FALLIRE: disattivato l''ultimo amministratore';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.profili set livello = 1 where id = auth.uid();
+    raise exception 'DOVEVA FALLIRE: ultimo amministratore abbassato di livello';
+  exception when check_violation then null;
+  end;
+  -- Ester può invece attivare un nuovo account e assegnargli livello e sede.
+  assert (select accesso from public.profili where nome = 'Nuovo') = 'nuovo', 'accesso con nome utente';
+  update public.profili set attivo = true, livello = 1, sede_id = 'aaaaaaaa-0000-0000-0000-000000000001' where nome = 'Nuovo';
+  update public.profili set attivo = false where nome = 'Nuovo';
 end $$;
 
 reset role;

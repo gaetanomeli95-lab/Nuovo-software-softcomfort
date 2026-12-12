@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DOMINIO_UTENTI,
+  emailDaIdentificativo,
+  identificativoDaEmail,
+  nomeUtenteValido,
+  problemaPassword,
+  proponiNomeUtente,
+} from './identita';
+import { livelloMinimoPer, sezioniPerLivello } from './livelli';
+
+describe('nome utente', () => {
+  it('trasforma il nome utente in email interna e viceversa', () => {
+    expect(emailDaIdentificativo('  Marco.Rossi ')).toBe(`marco.rossi@${DOMINIO_UTENTI}`);
+    expect(identificativoDaEmail(`marco.rossi@${DOMINIO_UTENTI}`)).toBe('marco.rossi');
+  });
+
+  it('lascia invariata un’email vera', () => {
+    expect(emailDaIdentificativo('Ester@Esempio.it')).toBe('ester@esempio.it');
+    expect(identificativoDaEmail('ester@esempio.it')).toBe('ester@esempio.it');
+  });
+
+  it('accetta solo nomi utente semplici', () => {
+    expect(nomeUtenteValido('marco.rossi')).toBe(true);
+    expect(nomeUtenteValido('ma')).toBe(false);
+    expect(nomeUtenteValido('marco rossi')).toBe(false);
+    expect(nomeUtenteValido('.marco')).toBe(false);
+  });
+
+  it('propone il nome utente dal nome e cognome', () => {
+    expect(proponiNomeUtente('Niccolò D’Angelo')).toBe('niccolo.d.angelo');
+    expect(proponiNomeUtente('  Ester  ')).toBe('ester');
+  });
+});
+
+describe('password scelta dal dipendente', () => {
+  it('rifiuta password deboli', () => {
+    expect(problemaPassword('corta1')).not.toBeNull();
+    expect(problemaPassword('solamentelettere')).not.toBeNull();
+    expect(problemaPassword('marco.rossi2025', 'marco.rossi')).not.toBeNull();
+    expect(problemaPassword('abc123456789')).not.toBeNull();
+  });
+
+  it('accetta una password ragionevole', () => {
+    expect(problemaPassword('Divano-Blu-47', 'marco.rossi')).toBeNull();
+  });
+});
+
+describe('menu per livello', () => {
+  const percorsi = (l: 1 | 2 | 3) => sezioniPerLivello(l).flatMap((s) => s.voci.map((v) => v.to));
+
+  it('il livello 1 vede solo vendita e clienti', () => {
+    expect(percorsi(1)).toEqual(['/', '/vendite/nuova', '/vendite', '/clienti']);
+  });
+
+  it('il livello 2 aggiunge la logistica ma non l’amministrazione', () => {
+    expect(percorsi(2)).toContain('/logistica');
+    expect(percorsi(2)).not.toContain('/incassi');
+    expect(percorsi(2)).not.toContain('/utenti');
+  });
+
+  it('il livello 3 vede tutto', () => {
+    expect(percorsi(3)).toEqual(expect.arrayContaining(['/incassi', '/registro', '/utenti', '/riepiloghi']));
+  });
+
+  it('le pagine di dettaglio ereditano il livello della sezione', () => {
+    expect(livelloMinimoPer('/vendite/123')).toBe(1);
+    expect(livelloMinimoPer('/vendite/nuova')).toBe(1);
+    expect(livelloMinimoPer('/utenti')).toBe(3);
+    expect(livelloMinimoPer('/registro/abc')).toBe(3);
+  });
+});

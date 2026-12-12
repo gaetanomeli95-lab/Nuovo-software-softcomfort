@@ -6,6 +6,10 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { RedirectIfAuthed, RequireAdmin, RequireAuth } from '@/app/guards';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { SUPABASE_ATTIVO } from '@/nuovo/config';
+
+// Nuovo gestionale (Supabase, 3 livelli): caricato solo se configurato.
+const NuovaApp = lazy(() => import('@/nuovo/NuovaApp'));
 
 const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((module) => ({ default: module.LoginPage })));
 const HomePage = lazy(() => import('@/features/home/HomePage').then((module) => ({ default: module.HomePage })));
@@ -49,7 +53,8 @@ function RouteFallback() {
   );
 }
 
-export default function App() {
+/** Gestionale della fase precedente (demo / backend legacy). Resta finché le pagine non sono portate su Supabase. */
+function AppDemo() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
@@ -116,4 +121,15 @@ export default function App() {
       </TooltipProvider>
     </QueryClientProvider>
   );
+}
+
+export default function App() {
+  if (SUPABASE_ATTIVO) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <NuovaApp />
+      </Suspense>
+    );
+  }
+  return <AppDemo />;
 }
