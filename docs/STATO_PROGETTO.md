@@ -41,6 +41,9 @@ collegamento delle schermate.
    livello 1 di Virginia Saccone (sede Bagheria), che è entrata col solo nome utente e ha cambiato la password.
    Lezione: i progetti Supabase recenti **non danno GRANT automatici** sulle tabelle nuove → migrazione 0600 e
    stub di prova allineato. Ogni tabella nuova va aggiunta ai GRANT espliciti.
+   **Fatte dopo:** Aziende, Magazzino/Expo (rettifica +1/−1 atomica via `rettifica_giacenza`, migrazione 0700),
+   **Nuova vendita** (cliente cerca/crea, Magazzino/Da ordinare/Expo, azienda anche nuova al volo, acconto rosso,
+   conferma prima del salvataggio). Da provare in reale sull'anteprima (da qui la rete verso Supabase è bloccata).
    **Ordine concordato per le pagine:** 1) Aziende + Magazzino/Expo (livello 2), 2) Nuova vendita,
    3) Vendite + scheda cliente con residuo, 4) Ordini e consegne di Tiziana con avvisi in tempo reale,
    5) Acconti da confermare, Registro, Riepiloghi (livello 3), 6) Telegram.
