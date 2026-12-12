@@ -1,0 +1,520 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Loader2, Package, Plus, ShoppingCart, Sofa, Trash2, UserPlus, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { cn } from '@/lib/utils';
+import { db } from '@/nuovo/supabase';
+import { useSessione } from '@/nuovo/auth/Sessione';
+import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo } from '@/nuovo/dati';
+import {
+  ETICHETTA_ORIGINE,
+  numero,
+  payloadVendita,
+  problemiBozza,
+  quantitaRiga,
+  totaliBozza,
+  type Origine,
+  type RigaBozza,
+} from './venditaBozza';
+
+interface Cliente {
+  id: string;
+  nome: string;
+  telefono: string | null;
+  indirizzo: string | null;
+  citta: string | null;
+  piano: string | null;
+  ascensore: boolean | null;
+}
+
+const COLORE_ORIGINE: Record<Origine, string> = {
+  magazzino: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+  expo: 'border-sky-300 bg-sky-50 text-sky-800',
+  da_ordinare: 'border-amber-300 bg-amber-50 text-amber-800',
+};
+
+const ICONA_ORIGINE: Record<Origine, typeof Package> = {
+  magazzino: Package,
+  expo: Sofa,
+  da_ordinare: ShoppingCart,
+};
+
+const METODI = [
+  ['contanti', 'Contanti'],
+  ['pos', 'POS / carta'],
+  ['assegno', 'Assegno'],
+  ['bonifico', 'Bonifico'],
+  ['finanziamento', 'Finanziamento'],
+  ['altro', 'Altro'],
+] as const;
+
+let contatore = 0;
+const nuovaChiave = () => `r${Date.now()}-${contatore++}`;
+
+function SceltaCliente({ cliente, onScelto }: { cliente: Cliente | null; onScelto: (c: Cliente | null) => void }) {
+  const [testo, setTesto] = useState('');
+  const [creazione, setCreazione] = useState(false);
+  const [nuovo, setNuovo] = useState({ nome: '', telefono: '', indirizzo: '', citta: '' });
+  const qc = useQueryClient();
+
+  const ricerca = useQuery({
+    queryKey: ['clienti-ricerca', testo.trim()],
+    enabled: testo.trim().length >= 2 && !cliente,
+    queryFn: async () => {
+      const t = testo.trim().replace(/[%,()]/g, ' ');
+      const { data, error } = await db()
+        .from('clienti')
+        .select('id, nome, telefono, indirizzo, citta, piano, ascensore')
+        .or(`nome.ilike.%${t}%,telefono.ilike.%${t}%`)
+        .order('nome')
+        .limit(8);
+      if (error) throw error;
+      return data as Cliente[];
+    },
+  });
+
+  const crea = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await db()
+        .from('clienti')
+        .insert({
+          nome: nuovo.nome.trim(),
+          telefono: nuovo.telefono.trim() || null,
+          indirizzo: nuovo.indirizzo.trim() || null,
+          citta: nuovo.citta.trim() || null,
+        })
+        .select('id, nome, telefono, indirizzo, citta, piano, ascensore')
+        .single();
+      if (error) throw error;
+      return data as Cliente;
+    },
+    onSuccess: (c) => {
+      onScelto(c);
+      setCreazione(false);
+      void qc.invalidateQueries({ queryKey: ['clienti-ricerca'] });
+    },
+    onError: (e) => toast.error(messaggioErrore(e)),
+  });
+
+  if (cliente) {
+    return (
+      <div className="flex items-start justify-between gap-3 rounded-lg border bg-muted/40 p-3">
+        <div>
+          <p className="font-semibold">{cliente.nome}</p>
+          <p className="text-sm text-muted-foreground">
+            {[cliente.telefono, cliente.indirizzo, cliente.citta].filter(Boolean).join(' · ') || 'Nessun recapito'}
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => onScelto(null)}>Cambia</Button>
+      </div>
+    );
+  }
+
+  if (creazione) {
+    return (
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="cl-nome">Nome e cognome</Label>
+          <Input id="cl-nome" value={nuovo.nome} onChange={(e) => setNuovo({ ...nuovo, nome: e.target.value })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="cl-tel">Telefono</Label>
+          <Input id="cl-tel" inputMode="tel" value={nuovo.telefono} onChange={(e) => setNuovo({ ...nuovo, telefono: e.target.value })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="cl-citta">Città</Label>
+          <Input id="cl-citta" value={nuovo.citta} onChange={(e) => setNuovo({ ...nuovo, citta: e.target.value })} />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="cl-ind">Indirizzo</Label>
+          <Input id="cl-ind" value={nuovo.indirizzo} onChange={(e) => setNuovo({ ...nuovo, indirizzo: e.target.value })} />
+        </div>
+        <div className="flex gap-2 sm:col-span-2">
+          <Button onClick={() => (nuovo.nome.trim() ? crea.mutate() : toast.error('Scrivi il nome del cliente'))} disabled={crea.isPending}>
+            {crea.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salva cliente
+          </Button>
+          <Button variant="ghost" onClick={() => setCreazione(false)}>Annulla</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <Input
+        placeholder="Cerca per nome o telefono…"
+        value={testo}
+        onChange={(e) => setTesto(e.target.value)}
+        aria-label="Cerca cliente"
+      />
+      {ricerca.data && ricerca.data.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {ricerca.data.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="w-full px-3 py-2 text-left hover:bg-muted" onClick={() => onScelto(c)}>
+                <span className="font-medium">{c.nome}</span>
+                <span className="ml-2 text-sm text-muted-foreground">{[c.telefono, c.citta].filter(Boolean).join(' · ')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ricerca.data && ricerca.data.length === 0 && <p className="text-sm text-muted-foreground">Nessun cliente trovato.</p>}
+      <Button
+        variant="outline"
+        onClick={() => {
+          setNuovo({ ...nuovo, nome: testo.trim() && !/^\+?[\d\s]+$/.test(testo) ? testo.trim() : '', telefono: /^\+?[\d\s]+$/.test(testo) ? testo.trim() : '' });
+          setCreazione(true);
+        }}
+      >
+        <UserPlus className="mr-2 h-4 w-4" /> Nuovo cliente
+      </Button>
+    </div>
+  );
+}
+
+function SceltaMerce({
+  origine,
+  articoli,
+  nomeAzienda,
+  nomeSede,
+  giaScelti,
+  onScelto,
+}: {
+  origine: 'magazzino' | 'expo';
+  articoli: Articolo[];
+  nomeAzienda: Map<string, string>;
+  nomeSede: Map<string, string>;
+  giaScelti: Set<string>;
+  onScelto: (a: Articolo) => void;
+}) {
+  const [testo, setTesto] = useState('');
+  const t = testo.trim().toLowerCase();
+  const elenco = articoli
+    .filter((a) => a.ubicazione === origine && a.quantita > 0 && !giaScelti.has(a.id))
+    .filter((a) => !t || a.descrizione.toLowerCase().includes(t) || (a.codice ?? '').toLowerCase().includes(t) || (nomeAzienda.get(a.azienda_id ?? '') ?? '').toLowerCase().includes(t))
+    .slice(0, 12);
+
+  return (
+    <div className="space-y-2">
+      <Input autoFocus placeholder={`Cerca ${origine === 'expo' ? 'in esposizione' : 'in magazzino'}…`} value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Cerca merce" />
+      <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+        {elenco.map((a) => (
+          <li key={a.id}>
+            <button type="button" className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted" onClick={() => onScelto(a)}>
+              <span>
+                <span className="font-medium">{a.descrizione}</span>
+                <span className="ml-2 text-xs text-muted-foreground">
+                  {[a.codice, nomeAzienda.get(a.azienda_id ?? ''), origine === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm">
+                <b>{a.quantita}</b> disp. · {euro(a.prezzo_vendita)}
+              </span>
+            </button>
+          </li>
+        ))}
+        {elenco.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted-foreground">Nessun articolo disponibile.</li>}
+      </ul>
+    </div>
+  );
+}
+
+export function NuovaVenditaPage() {
+  const { profilo } = useSessione();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const articoli = useArticoli();
+  const aziende = useAziende();
+  const sedi = useSedi();
+
+  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [consegna, setConsegna] = useState({ indirizzo: '', citta: '', piano: '', ascensore: null as boolean | null, note: '' });
+  const [righe, setRighe] = useState<RigaBozza[]>([]);
+  const [scelta, setScelta] = useState<'magazzino' | 'expo' | null>(null);
+  const [trasporto, setTrasporto] = useState('');
+  const [acconto, setAcconto] = useState({ importo: '', metodo: 'contanti', note: '' });
+  const [nuovaAzienda, setNuovaAzienda] = useState<{ chiave: string; nome: string } | null>(null);
+
+  const nomeAzienda = useMemo(() => new Map((aziende.data ?? []).map((a) => [a.id, a.nome])), [aziende.data]);
+  const nomeSede = useMemo(() => new Map((sedi.data ?? []).map((s) => [s.id, s.nome])), [sedi.data]);
+  const totali = totaliBozza(righe, trasporto, acconto.importo);
+  const problemi = problemiBozza(cliente?.id ?? null, righe);
+
+  function scegliCliente(c: Cliente | null) {
+    setCliente(c);
+    if (c) setConsegna((p) => ({ ...p, indirizzo: c.indirizzo ?? '', citta: c.citta ?? '', piano: c.piano ?? '', ascensore: c.ascensore }));
+  }
+
+  function aggiungiDaOrdinare() {
+    setRighe((r) => [...r, { chiave: nuovaChiave(), origine: 'da_ordinare', articoloId: null, codice: '', descrizione: '', aziendaId: '', quantita: '1', prezzo: '', disponibili: null }]);
+  }
+
+  function aggiungiArticolo(origine: 'magazzino' | 'expo', a: Articolo) {
+    setRighe((r) => [
+      ...r,
+      {
+        chiave: nuovaChiave(),
+        origine,
+        articoloId: a.id,
+        codice: a.codice ?? '',
+        descrizione: a.descrizione,
+        aziendaId: a.azienda_id ?? '',
+        quantita: '1',
+        prezzo: a.prezzo_vendita != null ? String(a.prezzo_vendita) : '',
+        disponibili: a.quantita,
+      },
+    ]);
+    setScelta(null);
+  }
+
+  const modifica = (chiave: string, campi: Partial<RigaBozza>) =>
+    setRighe((r) => r.map((x) => (x.chiave === chiave ? { ...x, ...campi } : x)));
+
+  const creaAzienda = useMutation({
+    mutationFn: async ({ nome }: { chiave: string; nome: string }) => {
+      const { data, error } = await db().from('aziende').insert({ nome: nome.trim() }).select('id').single();
+      if (error) throw error;
+      return data.id as string;
+    },
+    onSuccess: (id, { chiave }) => {
+      void qc.invalidateQueries({ queryKey: ['aziende'] });
+      modifica(chiave, { aziendaId: id });
+      setNuovaAzienda(null);
+    },
+    onError: (e) => toast.error(messaggioErrore(e)),
+  });
+
+  const salva = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await db().rpc('crea_vendita', {
+        dati: payloadVendita({ clienteId: cliente!.id, righe, consegna, trasporto, acconto }),
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => {
+      toast.success('Vendita salvata');
+      void qc.invalidateQueries({ queryKey: ['articoli'] });
+      void qc.invalidateQueries({ queryKey: ['vendite'] });
+      navigate('/vendite');
+    },
+    onError: (e) => {
+      toast.error(messaggioErrore(e, 'Salvataggio non riuscito: controlla i dati e riprova'));
+      void qc.invalidateQueries({ queryKey: ['articoli'] });
+    },
+  });
+
+  const giaScelti = new Set(righe.map((r) => r.articoloId).filter(Boolean) as string[]);
+
+  return (
+    <div className="space-y-5 pb-24">
+      <PageHeader
+        title="Nuova vendita"
+        description={profilo?.sedeNome ? `Sede: ${profilo.sedeNome}` : 'Compila cliente, articoli e acconto.'}
+      />
+
+      <Card className="space-y-3 p-4">
+        <h2 className="font-semibold">1. Cliente</h2>
+        <SceltaCliente cliente={cliente} onScelto={scegliCliente} />
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <h2 className="font-semibold">2. Articoli</h2>
+
+        {righe.map((r, i) => {
+          const Icona = ICONA_ORIGINE[r.origine];
+          const aziendaBloccata = r.origine !== 'da_ordinare' && Boolean(articoli.data?.find((a) => a.id === r.articoloId)?.azienda_id);
+          return (
+            <div key={r.chiave} className="space-y-3 rounded-lg border p-3">
+              <div className="flex items-center justify-between">
+                <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold', COLORE_ORIGINE[r.origine])}>
+                  <Icona className="h-3.5 w-3.5" /> {i + 1}. {ETICHETTA_ORIGINE[r.origine]}
+                </span>
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Togli articolo ${i + 1}`} onClick={() => setRighe((x) => x.filter((y) => y.chiave !== r.chiave))}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-12">
+                <div className="space-y-1.5 sm:col-span-5">
+                  <Label htmlFor={`desc-${r.chiave}`}>Descrizione</Label>
+                  <Input
+                    id={`desc-${r.chiave}`}
+                    value={r.descrizione}
+                    readOnly={r.origine !== 'da_ordinare'}
+                    placeholder={r.origine === 'da_ordinare' ? 'es. Cucina modello…, colore…, misure…' : undefined}
+                    onChange={(e) => modifica(r.chiave, { descrizione: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-3">
+                  <Label htmlFor={`az-${r.chiave}`}>Azienda</Label>
+                  {nuovaAzienda?.chiave === r.chiave ? (
+                    <div className="flex gap-1">
+                      <Input autoFocus aria-label="Nome nuova azienda" value={nuovaAzienda.nome} onChange={(e) => setNuovaAzienda({ chiave: r.chiave, nome: e.target.value })} />
+                      <Button size="icon" aria-label="Salva azienda" disabled={creaAzienda.isPending} onClick={() => nuovaAzienda.nome.trim() && creaAzienda.mutate(nuovaAzienda)}><Plus className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" aria-label="Annulla" onClick={() => setNuovaAzienda(null)}><X className="h-4 w-4" /></Button>
+                    </div>
+                  ) : (
+                    <select
+                      id={`az-${r.chiave}`}
+                      className={SELECT_CLASSE}
+                      value={r.aziendaId}
+                      disabled={aziendaBloccata}
+                      onChange={(e) => (e.target.value === '__nuova' ? setNuovaAzienda({ chiave: r.chiave, nome: '' }) : modifica(r.chiave, { aziendaId: e.target.value }))}
+                    >
+                      <option value="">Scegli…</option>
+                      {aziende.data?.filter((a) => a.attivo || a.id === r.aziendaId).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+                      <option value="__nuova">+ Nuova azienda…</option>
+                    </select>
+                  )}
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor={`qta-${r.chiave}`}>Quantità{r.disponibili !== null && <span className="text-muted-foreground"> (max {r.disponibili})</span>}</Label>
+                  <Input id={`qta-${r.chiave}`} type="number" min={1} max={r.disponibili ?? undefined} value={r.quantita} onChange={(e) => modifica(r.chiave, { quantita: e.target.value })} />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor={`prezzo-${r.chiave}`}>Prezzo cad. €</Label>
+                  <Input id={`prezzo-${r.chiave}`} type="number" min={0} step="0.01" inputMode="decimal" value={r.prezzo} onChange={(e) => modifica(r.chiave, { prezzo: e.target.value })} />
+                </div>
+              </div>
+              {r.origine === 'da_ordinare' && (
+                <div className="max-w-xs space-y-1.5">
+                  <Label htmlFor={`cod-${r.chiave}`}>Codice catalogo (facoltativo)</Label>
+                  <Input id={`cod-${r.chiave}`} value={r.codice} onChange={(e) => modifica(r.chiave, { codice: e.target.value })} />
+                </div>
+              )}
+              <p className="text-right text-sm text-muted-foreground">Totale riga: <b className="text-foreground">{euro(quantitaRiga(r) * Math.max(0, numero(r.prezzo)))}</b></p>
+            </div>
+          );
+        })}
+
+        {scelta ? (
+          <div className="space-y-2 rounded-lg border border-dashed p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">{ETICHETTA_ORIGINE[scelta]}: scegli la merce</p>
+              <Button variant="ghost" size="sm" onClick={() => setScelta(null)}>Annulla</Button>
+            </div>
+            <SceltaMerce
+              origine={scelta}
+              articoli={articoli.data ?? []}
+              nomeAzienda={nomeAzienda}
+              nomeSede={nomeSede}
+              giaScelti={giaScelti}
+              onScelto={(a) => aggiungiArticolo(scelta, a)}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(['magazzino', 'da_ordinare', 'expo'] as Origine[]).map((o) => {
+              const Icona = ICONA_ORIGINE[o];
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  className={cn('flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-4 text-base font-bold transition-shadow hover:shadow-md', COLORE_ORIGINE[o])}
+                  onClick={() => (o === 'da_ordinare' ? aggiungiDaOrdinare() : setScelta(o))}
+                >
+                  <Icona className="h-5 w-5" /> {ETICHETTA_ORIGINE[o]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      <Card className="grid gap-3 p-4 sm:grid-cols-2">
+        <h2 className="font-semibold sm:col-span-2">3. Consegna</h2>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="cons-ind">Indirizzo di consegna</Label>
+          <Input id="cons-ind" value={consegna.indirizzo} onChange={(e) => setConsegna({ ...consegna, indirizzo: e.target.value })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="cons-citta">Città</Label>
+          <Input id="cons-citta" value={consegna.citta} onChange={(e) => setConsegna({ ...consegna, citta: e.target.value })} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="cons-piano">Piano</Label>
+            <Input id="cons-piano" value={consegna.piano} onChange={(e) => setConsegna({ ...consegna, piano: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cons-asc">Ascensore</Label>
+            <select id="cons-asc" className={SELECT_CLASSE} value={consegna.ascensore === null ? '' : consegna.ascensore ? 'si' : 'no'} onChange={(e) => setConsegna({ ...consegna, ascensore: e.target.value === '' ? null : e.target.value === 'si' })}>
+              <option value="">—</option>
+              <option value="si">Sì</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="cons-note">Note</Label>
+          <Textarea id="cons-note" rows={2} value={consegna.note} onChange={(e) => setConsegna({ ...consegna, note: e.target.value })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="trasporto">Trasporto e montaggio €</Label>
+          <Input id="trasporto" type="number" min={0} step="0.01" value={trasporto} onChange={(e) => setTrasporto(e.target.value)} />
+        </div>
+      </Card>
+
+      <Card className="grid gap-3 p-4 sm:grid-cols-3">
+        <h2 className="font-semibold sm:col-span-3">4. Acconto</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="acc-importo">Importo €</Label>
+          <Input id="acc-importo" type="number" min={0} step="0.01" value={acconto.importo} onChange={(e) => setAcconto({ ...acconto, importo: e.target.value })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="acc-metodo">Come ha pagato</Label>
+          <select id="acc-metodo" className={SELECT_CLASSE} value={acconto.metodo} onChange={(e) => setAcconto({ ...acconto, metodo: e.target.value })}>
+            {METODI.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="acc-note">Note acconto</Label>
+          <Input id="acc-note" value={acconto.note} onChange={(e) => setAcconto({ ...acconto, note: e.target.value })} />
+        </div>
+        {numero(acconto.importo) > 0 && profilo && profilo.livello < 3 && (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 sm:col-span-3">
+            L’acconto viene registrato <b>in rosso (da incassare)</b>. Diventa verde quando l’amministrazione conferma di aver ricevuto i soldi.
+          </p>
+        )}
+      </Card>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 backdrop-blur lg:left-64">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <span>Totale <b>{euro(totali.totale)}</b></span>
+            <span>Acconto <b>{euro(totali.acconto)}</b></span>
+            <span>Da saldare <b>{euro(totali.residuo)}</b></span>
+            <span className="text-muted-foreground">{totali.pronti} pronti · {totali.daOrdinare} da ordinare</span>
+          </div>
+          <ConfirmDialog
+            trigger={
+              <Button disabled={problemi.length > 0 || salva.isPending} title={problemi.join('\n')}>
+                {salva.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salva vendita
+              </Button>
+            }
+            title="Salvare la vendita?"
+            description={
+              profilo && profilo.livello < 3
+                ? 'Dopo il salvataggio non potrai più modificarla: per correzioni dovrai chiamare l’amministrazione. Controlla articoli, prezzi e acconto.'
+                : 'Controlla articoli, prezzi e acconto.'
+            }
+            confirmLabel="Salva"
+            onConfirm={() => salva.mutateAsync().catch(() => undefined)}
+          />
+        </div>
+        {problemi.length > 0 && righe.length > 0 && (
+          <p className="mx-auto max-w-[1480px] px-4 pb-2 text-xs text-destructive sm:px-6 lg:px-8">{problemi[0]}</p>
+        )}
+      </div>
+    </div>
+  );
+}

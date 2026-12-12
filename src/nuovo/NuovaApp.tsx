@@ -17,6 +17,7 @@ import { InPreparazione } from '@/nuovo/pagine/InPreparazione';
 import { UtentiPage } from '@/nuovo/pagine/UtentiPage';
 import { AziendePage } from '@/nuovo/pagine/AziendePage';
 import { MagazzinoPage } from '@/nuovo/pagine/MagazzinoPage';
+import { NuovaVenditaPage } from '@/nuovo/pagine/NuovaVenditaPage';
 import { SEZIONI_MENU, livelloMinimoPer } from '@/nuovo/livelli';
 
 const queryClient = new QueryClient({
@@ -43,6 +44,7 @@ function Instradamento() {
     '/utenti': <UtentiPage />,
     '/aziende': <AziendePage />,
     '/magazzino': <MagazzinoPage />,
+    '/vendite/nuova': <NuovaVenditaPage />,
   };
   const voci = SEZIONI_MENU.flatMap((s) => s.voci).filter((v) => v.to !== '/');
 
