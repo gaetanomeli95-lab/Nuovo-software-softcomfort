@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { cn } from '@/lib/utils';
 import { db } from '@/nuovo/supabase';
 import { useSessione } from '@/nuovo/auth/Sessione';
-import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo } from '@/nuovo/dati';
+import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo, type Azienda } from '@/nuovo/dati';
 import {
   ETICHETTA_ORIGINE,
   numero,
@@ -222,7 +222,15 @@ function SceltaMerce({
             </button>
           </li>
         ))}
-        {elenco.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted-foreground">Nessun articolo disponibile.</li>}
+        {elenco.length === 0 && (
+          <li className="px-3 py-4 text-center text-sm text-muted-foreground">
+            {articoli.some((a) => a.ubicazione === origine && a.quantita > 0)
+              ? 'Nessun articolo corrisponde alla ricerca.'
+              : origine === 'expo'
+                ? 'Non c’è merce in esposizione disponibile. I pezzi in expo li inseriscono la logistica o l’amministrazione in “Magazzino ed expo”.'
+                : 'Il magazzino è vuoto. La merce la caricano la logistica o l’amministrazione in “Magazzino ed expo”. Se l’articolo va ordinato, usa “Da ordinare”.'}
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -243,6 +251,8 @@ export function NuovaVenditaPage() {
   const [trasporto, setTrasporto] = useState('');
   const [acconto, setAcconto] = useState({ importo: '', metodo: 'contanti', note: '' });
   const [nuovaAzienda, setNuovaAzienda] = useState<{ chiave: string; nome: string } | null>(null);
+  const [mostraProblemi, setMostraProblemi] = useState(false);
+  const [conferma, setConferma] = useState(false);
 
   const nomeAzienda = useMemo(() => new Map((aziende.data ?? []).map((a) => [a.id, a.nome])), [aziende.data]);
   const nomeSede = useMemo(() => new Map((sedi.data ?? []).map((s) => [s.id, s.nome])), [sedi.data]);
@@ -255,7 +265,9 @@ export function NuovaVenditaPage() {
   }
 
   function aggiungiDaOrdinare() {
-    setRighe((r) => [...r, { chiave: nuovaChiave(), origine: 'da_ordinare', articoloId: null, codice: '', descrizione: '', aziendaId: '', quantita: '1', prezzo: '', disponibili: null }]);
+    const chiave = nuovaChiave();
+    setRighe((r) => [...r, { chiave, origine: 'da_ordinare', articoloId: null, codice: '', descrizione: '', aziendaId: '', quantita: '1', prezzo: '', disponibili: null }]);
+    if ((aziende.data ?? []).filter((a) => a.attivo).length === 0) setNuovaAzienda({ chiave, nome: '' });
   }
 
   function aggiungiArticolo(origine: 'magazzino' | 'expo', a: Articolo) {
@@ -285,7 +297,12 @@ export function NuovaVenditaPage() {
       if (error) throw error;
       return data.id as string;
     },
-    onSuccess: (id, { chiave }) => {
+    onSuccess: (id, { chiave, nome }) => {
+      // Compare subito nel menu, senza aspettare di rileggere l'elenco dal server.
+      qc.setQueryData<Azienda[]>(['aziende'], (vecchie) =>
+        [...(vecchie ?? []), { id, nome: nome.trim(), telefono: null, email: null, referente: null, note: null, attivo: true }]
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'it')),
+      );
       void qc.invalidateQueries({ queryKey: ['aziende'] });
       modifica(chiave, { aziendaId: id });
       setNuovaAzienda(null);
@@ -495,26 +512,43 @@ export function NuovaVenditaPage() {
             <span>Da saldare <b>{euro(totali.residuo)}</b></span>
             <span className="text-muted-foreground">{totali.pronti} pronti · {totali.daOrdinare} da ordinare</span>
           </div>
-          <ConfirmDialog
-            trigger={
-              <Button disabled={problemi.length > 0 || salva.isPending} title={problemi.join('\n')}>
-                {salva.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salva vendita
-              </Button>
-            }
-            title="Salvare la vendita?"
-            description={
-              profilo && profilo.livello < 3
-                ? 'Dopo il salvataggio non potrai più modificarla: per correzioni dovrai chiamare l’amministrazione. Controlla articoli, prezzi e acconto.'
-                : 'Controlla articoli, prezzi e acconto.'
-            }
-            confirmLabel="Salva"
-            onConfirm={() => salva.mutateAsync().catch(() => undefined)}
-          />
+          <Button
+            disabled={salva.isPending}
+            onClick={() => {
+              if (problemi.length > 0) {
+                setMostraProblemi(true);
+                return;
+              }
+              setConferma(true);
+            }}
+          >
+            {salva.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salva vendita
+          </Button>
         </div>
-        {problemi.length > 0 && righe.length > 0 && (
-          <p className="mx-auto max-w-[1480px] px-4 pb-2 text-xs text-destructive sm:px-6 lg:px-8">{problemi[0]}</p>
+        {mostraProblemi && problemi.length > 0 && (
+          <div role="alert" className="mx-auto max-w-[1480px] px-4 pb-3 sm:px-6 lg:px-8">
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              <p className="font-semibold">Prima di salvare manca:</p>
+              <ul className="ml-5 list-disc">
+                {problemi.map((p) => <li key={p}>{p}</li>)}
+              </ul>
+            </div>
+          </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={conferma}
+        onOpenChange={setConferma}
+        title="Salvare la vendita?"
+        description={
+          profilo && profilo.livello < 3
+            ? 'Dopo il salvataggio non potrai più modificarla: per correzioni dovrai chiamare l’amministrazione. Controlla articoli, prezzi e acconto.'
+            : 'Controlla articoli, prezzi e acconto.'
+        }
+        confirmLabel="Salva"
+        onConfirm={() => salva.mutateAsync().catch(() => undefined)}
+      />
     </div>
   );
 }
