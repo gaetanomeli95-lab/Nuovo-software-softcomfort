@@ -15,6 +15,8 @@ import { NuovoLayout } from '@/nuovo/layout/NuovoLayout';
 import { InizioPage } from '@/nuovo/pagine/InizioPage';
 import { InPreparazione } from '@/nuovo/pagine/InPreparazione';
 import { UtentiPage } from '@/nuovo/pagine/UtentiPage';
+import { AziendePage } from '@/nuovo/pagine/AziendePage';
+import { MagazzinoPage } from '@/nuovo/pagine/MagazzinoPage';
 import { SEZIONI_MENU, livelloMinimoPer } from '@/nuovo/livelli';
 
 const queryClient = new QueryClient({
@@ -39,6 +41,8 @@ function Instradamento() {
 
   const PAGINE_PRONTE: Record<string, ReactNode> = {
     '/utenti': <UtentiPage />,
+    '/aziende': <AziendePage />,
+    '/magazzino': <MagazzinoPage />,
   };
   const voci = SEZIONI_MENU.flatMap((s) => s.voci).filter((v) => v.to !== '/');
 

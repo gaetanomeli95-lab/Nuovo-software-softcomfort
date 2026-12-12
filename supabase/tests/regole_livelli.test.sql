@@ -115,6 +115,11 @@ do $$ begin
     raise exception 'DOVEVA FALLIRE: logistica livello 1';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform public.rettifica_giacenza('cccccccc-0000-0000-0000-000000000003', 1);
+    raise exception 'DOVEVA FALLIRE: rettifica giacenza livello 1';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 \echo '--- Livello 1: anagrafica clienti e acconto in un secondo momento'
@@ -224,6 +229,13 @@ begin
   end;
 
   insert into public.articoli (codice, descrizione, quantita, prezzo_vendita) values ('MAT02', 'Materasso 80x190', 3, 250);
+  assert public.rettifica_giacenza((select id from public.articoli where codice = 'MAT02'), 2) = 5, 'rettifica +2';
+  assert public.rettifica_giacenza((select id from public.articoli where codice = 'MAT02'), -1) = 4, 'rettifica -1';
+  begin
+    perform public.rettifica_giacenza((select id from public.articoli where codice = 'MAT02'), -10);
+    raise exception 'DOVEVA FALLIRE: giacenza negativa';
+  exception when check_violation then null;
+  end;
 end $$;
 
 \echo '--- Livello 3 (Ester): conferma, correzione con registro, annullamento'
