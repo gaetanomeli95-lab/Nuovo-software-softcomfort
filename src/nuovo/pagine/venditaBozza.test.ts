@@ -35,6 +35,7 @@ describe('bozza nuova vendita', () => {
     expect(p).toContain('Articolo 2: scegli la merce');
     expect(p).toContain('Articolo 3: disponibili solo 1');
     expect(problemiBozza('c1', [riga({})])).toEqual([]);
+    expect(problemiBozza('c1', [riga({})], true)).toEqual(['Scegli la sede della vendita']);
   });
 
   it('prepara i dati per il database senza acconto se è zero', () => {

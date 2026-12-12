@@ -252,12 +252,15 @@ export function NuovaVenditaPage() {
   const [acconto, setAcconto] = useState({ importo: '', metodo: 'contanti', note: '' });
   const [nuovaAzienda, setNuovaAzienda] = useState<{ chiave: string; nome: string } | null>(null);
   const [mostraProblemi, setMostraProblemi] = useState(false);
+  // Livello 3 o account senza sede: la sede della vendita si sceglie (il database la impone per i livelli 1-2).
+  const sceglieSede = Boolean(profilo && (profilo.livello === 3 || !profilo.sedeId));
+  const [sedeId, setSedeId] = useState('');
   const [conferma, setConferma] = useState(false);
 
   const nomeAzienda = useMemo(() => new Map((aziende.data ?? []).map((a) => [a.id, a.nome])), [aziende.data]);
   const nomeSede = useMemo(() => new Map((sedi.data ?? []).map((s) => [s.id, s.nome])), [sedi.data]);
   const totali = totaliBozza(righe, trasporto, acconto.importo);
-  const problemi = problemiBozza(cliente?.id ?? null, righe);
+  const problemi = problemiBozza(cliente?.id ?? null, righe, sceglieSede && !sedeId);
 
   function scegliCliente(c: Cliente | null) {
     setCliente(c);
@@ -313,7 +316,7 @@ export function NuovaVenditaPage() {
   const salva = useMutation({
     mutationFn: async () => {
       const { data, error } = await db().rpc('crea_vendita', {
-        dati: payloadVendita({ clienteId: cliente!.id, righe, consegna, trasporto, acconto }),
+        dati: payloadVendita({ clienteId: cliente!.id, sedeId: sceglieSede ? sedeId : null, righe, consegna, trasporto, acconto }),
       });
       if (error) throw error;
       return data as string;
@@ -336,8 +339,18 @@ export function NuovaVenditaPage() {
     <div className="space-y-5 pb-24">
       <PageHeader
         title="Nuova vendita"
-        description={profilo?.sedeNome ? `Sede: ${profilo.sedeNome}` : 'Compila cliente, articoli e acconto.'}
+        description={!sceglieSede && profilo?.sedeNome ? `Sede: ${profilo.sedeNome}` : 'Compila cliente, articoli e acconto.'}
       />
+
+      {sceglieSede && (
+        <Card className="max-w-sm space-y-1.5 p-4">
+          <Label htmlFor="sede-vendita">Sede della vendita</Label>
+          <select id="sede-vendita" className={SELECT_CLASSE} value={sedeId} onChange={(e) => setSedeId(e.target.value)}>
+            <option value="">Scegli…</option>
+            {sedi.data?.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+          </select>
+        </Card>
+      )}
 
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">1. Cliente</h2>

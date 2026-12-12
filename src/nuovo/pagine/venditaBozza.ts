@@ -49,8 +49,9 @@ export function totaliBozza(righe: RigaBozza[], trasporto: string, acconto: stri
 }
 
 /** Cosa manca per poter salvare; lista vuota = si può salvare. */
-export function problemiBozza(clienteId: string | null, righe: RigaBozza[]): string[] {
+export function problemiBozza(clienteId: string | null, righe: RigaBozza[], sedeMancante = false): string[] {
   const problemi: string[] = [];
+  if (sedeMancante) problemi.push('Scegli la sede della vendita');
   if (!clienteId) problemi.push('Scegli o crea il cliente');
   if (righe.length === 0) problemi.push('Aggiungi almeno un articolo');
   righe.forEach((r, i) => {
@@ -68,6 +69,7 @@ export function problemiBozza(clienteId: string | null, righe: RigaBozza[]): str
 
 export function payloadVendita(dati: {
   clienteId: string;
+  sedeId?: string | null;
   righe: RigaBozza[];
   consegna: { indirizzo: string; citta: string; piano: string; ascensore: boolean | null; note: string };
   trasporto: string;
@@ -76,6 +78,7 @@ export function payloadVendita(dati: {
   const importo = numero(dati.acconto.importo);
   return {
     cliente_id: dati.clienteId,
+    sede_id: dati.sedeId || null,
     indirizzo_consegna: dati.consegna.indirizzo,
     citta_consegna: dati.consegna.citta,
     piano: dati.consegna.piano,
