@@ -1,12 +1,49 @@
 # Stato del progetto — da dove ripartire
 
-Ultimo aggiornamento: **27 novembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
+Ultimo aggiornamento: **12 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
 
 ## In due righe
 
-Il gestionale web è completo nei moduli principali, aggiornato e senza vulnerabilità note nelle librerie di
-produzione. Gira in **modalità demo** (anteprima Vercel) e non è ancora collegato e collaudato con il backend reale.
-Il prossimo lavoro importante è adattarlo all'uso **multi-sede con un solo PC amministratore** (vedi sotto).
+**Nuova direzione (12/12/2026):** il gestionale avrà un **backend proprio su Supabase**, con **3 livelli di accesso**
+(vedi CLAUDE.md). Il vecchio gestionale era solo un riferimento: niente collegamento e niente dati da trasferire,
+si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
+collegamento delle schermate.
+
+## Sessione 12/12/2026 (branch `feat/backend-supabase-livelli`)
+
+- `supabase/migrations/`: schema completo (sedi, profili con livello, clienti, fornitori, articoli magazzino/expo,
+  costi solo livello 3, vendite, righe, acconti rosso/verde, registro modifiche, notifiche interne, coda Telegram),
+  regole RLS per livello e funzioni: `crea_vendita`, `registra_acconto`, `conferma_acconto` (solo 3),
+  `aggiorna_logistica_riga` e `pianifica_consegna` (2+).
+- Magazzino: la merce si scala al salvataggio con blocco di riga → due sedi non vendono lo stesso pezzo (provato con
+  due collegamenti in contemporanea). La consegna non tocca la giacenza; l'annullamento la restituisce.
+- Stato vendita calcolato dalle righe (da ordinare → ordinato → pronta → consegnata); chiusa/annullata le decide il
+  livello 3.
+- Telegram: le azioni di livello 1 e 2 finiscono in `private.coda_telegram`; le azioni di Ester no.
+- `supabase/tests/regole_livelli.test.sql` (+ `esegui.sh`, job CI `database`): tutte verdi.
+
+## Prossimi passi
+
+1. **Progetto Supabase:** Gaetano crea un account con un'email dedicata a Soft Comfort (il suo account personale ha
+   già 2 progetti gratuiti), progetto "Soft Comfort" in eu-central-1, e collega il connettore. Poi: applicare le
+   migrazioni, **disattivare le iscrizioni libere** (gli account li crea l'amministrazione), controllare gli
+   avvisi di sicurezza, creare sedi e account (password provvisoria, ognuno la cambia al primo accesso).
+2. **Schermate:** login Supabase con livello; menu per livello (1: Nuova vendita, Vendite, Clienti; 2: + Logistica,
+   Magazzino, avvisi in tempo reale; 3: + Acconti da confermare, Registro modifiche, Utenti, riepiloghi economici).
+   Nuova vendita con i tre pulsanti Magazzino / Da ordinare / Expo. Lista "venduto, da consegnare" per Tiziana.
+3. **Telegram:** bot per Ester + funzione del server che svuota `private.coda_telegram`. Il token del bot lo inserisce
+   Gaetano nelle impostazioni segrete di Supabase, mai nel codice.
+4. Decidere cosa tenere delle sezioni ereditate dal vecchio (assegni, provvigioni, fatture di acquisto): oggi non
+   sono nel nuovo database.
+
+## Domande aperte
+
+- Il livello 1 deve vedere le vendite di **tutte** le sedi (oggi sì, serve per il saldo del cliente che torna in
+  un'altra sede) o solo della propria?
+- I prezzi di acquisto oggi li vede solo il livello 3: Tiziana, che fa gli ordini, deve vederli?
+- Quante sedi e quanti dipendenti per sede?
+
+## Storico precedente (frontend sul backend legacy, fino al 27/11/2026)
 
 ## Cosa è stato fatto (27/11/2026)
 
