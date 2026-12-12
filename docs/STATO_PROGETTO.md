@@ -44,6 +44,10 @@ collegamento delle schermate.
    **Fatte dopo:** Aziende, Magazzino/Expo (rettifica +1/−1 atomica via `rettifica_giacenza`, migrazione 0700),
    **Nuova vendita** (cliente cerca/crea, Magazzino/Da ordinare/Expo, azienda anche nuova al volo, acconto rosso,
    conferma prima del salvataggio). Da provare in reale sull'anteprima (da qui la rete verso Supabase è bloccata).
+   **Fatte poi (12/12 pomeriggio):** Vendite (filtri sede/stato/da saldare), scheda vendita con azioni per livello,
+   Ordini e consegne di Tiziana (Da ordinare per azienda / In arrivo / Da consegnare), Acconti da confermare (livello 3),
+   avvisi in tempo reale per livello 2+. Corretti: pulsante Salva che bloccava senza spiegare (database vuoto), sede
+   della vendita per il livello 3. Restano: Clienti (con avviso doppioni), Registro modifiche, Riepiloghi, Telegram.
    **Ordine concordato per le pagine:** 1) Aziende + Magazzino/Expo (livello 2), 2) Nuova vendita,
    3) Vendite + scheda cliente con residuo, 4) Ordini e consegne di Tiziana con avvisi in tempo reale,
    5) Acconti da confermare, Registro, Riepiloghi (livello 3), 6) Telegram.

@@ -5,6 +5,7 @@ import { SoftComfortBrand } from '@/components/common/SoftComfortBrand';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useSessione } from '@/nuovo/auth/Sessione';
 import { useUscitaAutomatica } from '@/nuovo/auth/useUscitaAutomatica';
+import { useAvvisiTempoReale } from '@/nuovo/auth/useAvvisiTempoReale';
 import { NOME_LIVELLO, sezioniPerLivello } from '@/nuovo/livelli';
 
 const MINUTI_INATTIVITA = 30;
@@ -13,6 +14,7 @@ export function NuovoLayout() {
   const { profilo, esci } = useSessione();
   const online = useOnlineStatus();
   useUscitaAutomatica(MINUTI_INATTIVITA, () => void esci(), Boolean(profilo));
+  useAvvisiTempoReale(Boolean(profilo && profilo.livello >= 2));
 
   if (!profilo) return null;
   const sezioni = sezioniPerLivello(profilo.livello);
