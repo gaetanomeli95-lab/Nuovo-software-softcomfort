@@ -2,7 +2,9 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowLeft, Loader2, UserPlus } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Loader2, Trash2, UserPlus } from 'lucide-react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { useSessione } from '@/nuovo/auth/Sessione';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -132,6 +134,8 @@ function FormCliente({ iniziale, onSalvato, annulla }: { iniziale?: Cliente; onS
 }
 
 export function ClientiPage() {
+  const { profilo } = useSessione();
+  const puoEliminare = (profilo?.livello ?? 1) >= 2;
   const clienti = useClienti();
   const vendite = useVendite();
   const navigate = useNavigate();
@@ -170,7 +174,7 @@ export function ClientiPage() {
         </div>
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Telefono</th><th className="px-3 py-2">Città</th><th className="px-3 py-2 text-center">Vendite</th><th className="px-3 py-2 text-right">Da saldare</th></tr>
+            <tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Telefono</th><th className="px-3 py-2">Città</th><th className="px-3 py-2 text-center">Vendite</th><th className="px-3 py-2 text-right">Da saldare</th>{puoEliminare && <th className="px-3 py-2" />}</tr>
           </thead>
           <tbody>
             {elenco.map((c) => {
@@ -182,10 +186,11 @@ export function ClientiPage() {
                   <td className="px-3 py-2">{c.citta}</td>
                   <td className="px-3 py-2 text-center">{s?.vendite ?? 0}</td>
                   <td className={cn('px-3 py-2 text-right font-semibold', (s?.residuo ?? 0) > 0 ? 'text-red-700' : 'text-muted-foreground')}>{euro(s?.residuo ?? 0)}</td>
+                  {puoEliminare && <td className="px-2 py-1 text-right"><EliminaCliente cliente={c} numeroVendite={s?.vendite ?? 0} compatto /></td>}
                 </tr>
               );
             })}
-            {clienti.data && elenco.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Nessun cliente trovato.</td></tr>}
+            {clienti.data && elenco.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Nessun cliente trovato.</td></tr>}
           </tbody>
         </table>
       </Card>
@@ -193,8 +198,50 @@ export function ClientiPage() {
   );
 }
 
+function useEliminaCliente(dopo?: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (c: Cliente) => {
+      const { error } = await db().from('clienti').delete().eq('id', c.id);
+      if (error) {
+        if (error.code === '23503') throw new Error(`“${c.nome}” ha delle vendite: non si può eliminare.`);
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['clienti'] });
+      toast.success('Cliente eliminato');
+      dopo?.();
+    },
+    onError: (e) => toast.error(e instanceof Error && e.message.includes('vendite') ? e.message : messaggioErrore(e)),
+  });
+}
+
+function EliminaCliente({ cliente, numeroVendite, dopo, compatto }: { cliente: Cliente; numeroVendite: number; dopo?: () => void; compatto?: boolean }) {
+  const elimina = useEliminaCliente(dopo);
+  if (numeroVendite > 0) {
+    return compatto ? null : (
+      <p className="text-xs text-muted-foreground">Non si può eliminare: ha {numeroVendite} {numeroVendite === 1 ? 'vendita' : 'vendite'}.</p>
+    );
+  }
+  return (
+    <ConfirmDialog
+      trigger={compatto
+        ? <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" aria-label={`Elimina ${cliente.nome}`}><Trash2 className="h-4 w-4" /></Button>
+        : <Button variant="outline" size="sm" className="text-destructive"><Trash2 className="mr-1.5 h-4 w-4" /> Elimina cliente</Button>}
+      title={`Eliminare “${cliente.nome}” dalla rubrica?`}
+      description="Il cliente non ha vendite. Resta traccia nel registro modifiche."
+      confirmLabel="Elimina"
+      destructive
+      onConfirm={() => elimina.mutateAsync(cliente).catch(() => undefined)}
+    />
+  );
+}
+
 export function ClienteDettaglioPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { profilo } = useSessione();
   const clienti = useClienti();
   const vendite = useVendite();
   const [modifica, setModifica] = useState(false);
@@ -218,7 +265,10 @@ export function ClienteDettaglioPage() {
               <p>Piano {c.piano || '—'} · Ascensore {c.ascensore == null ? '—' : c.ascensore ? 'sì' : 'no'}</p>
               {c.note && <p className="mt-1 rounded bg-muted px-2 py-1">{c.note}</p>}
             </div>
-            <Button variant="outline" size="sm" onClick={() => setModifica(true)}>Modifica anagrafica</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setModifica(true)}>Modifica anagrafica</Button>
+              {(profilo?.livello ?? 1) >= 2 && <EliminaCliente cliente={c} numeroVendite={sue.length} dopo={() => navigate('/clienti')} />}
+            </div>
           </div>
         )}
       </Card>

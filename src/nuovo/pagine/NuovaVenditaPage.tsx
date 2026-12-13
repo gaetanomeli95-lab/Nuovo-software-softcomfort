@@ -279,6 +279,7 @@ export function NuovaVenditaPage() {
   const [acconto, setAcconto] = useState({ importo: '', metodo: 'contanti', note: '' });
   const [nuovaAzienda, setNuovaAzienda] = useState<{ chiave: string; nome: string } | null>(null);
   const [mostraProblemi, setMostraProblemi] = useState(false);
+  const [sceltaTipo, setSceltaTipo] = useState(false);
   // Livello 3 o account senza sede: la sede della vendita si sceglie (il database la impone per i livelli 1-2).
   const sceglieSede = Boolean(profilo && (profilo.livello === 3 || !profilo.sedeId));
   const [sedeId, setSedeId] = useState('');
@@ -473,26 +474,43 @@ export function NuovaVenditaPage() {
             />
           </div>
         ) : (
-          <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-sm font-semibold">
-            <Plus className="h-4 w-4" /> {righe.length === 0 ? 'Aggiungi il primo articolo:' : 'Aggiungi un altro articolo:'}
-          </p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {(['magazzino', 'da_ordinare', 'expo'] as Origine[]).map((o) => {
-              const Icona = ICONA_ORIGINE[o];
-              return (
-                <button
-                  key={o}
-                  type="button"
-                  className={cn('flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-4 text-base font-bold transition-shadow hover:shadow-md', COLORE_ORIGINE[o])}
-                  onClick={() => (o === 'da_ordinare' ? aggiungiDaOrdinare() : setScelta(o))}
-                >
-                  <Plus className="h-4 w-4" /><Icona className="h-5 w-5" /> {ETICHETTA_ORIGINE[o]}
-                </button>
-              );
-            })}
-          </div>
-          </div>
+          righe.length > 0 && !sceltaTipo ? (
+            <button
+              type="button"
+              onClick={() => setSceltaTipo(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/60 bg-primary/5 px-4 py-5 text-lg font-bold text-primary transition-colors hover:bg-primary/10"
+            >
+              <Plus className="h-6 w-6" /> Aggiungi articolo n. {righe.length + 1}
+            </button>
+          ) : (
+            <div className="space-y-2 rounded-xl border-2 border-dashed p-3">
+              <div className="flex items-center justify-between">
+                <p className="flex items-center gap-1.5 text-sm font-semibold">
+                  <Plus className="h-4 w-4" /> Articolo n. {righe.length + 1}: scegli da dove arriva
+                </p>
+                {righe.length > 0 && <Button variant="ghost" size="sm" onClick={() => setSceltaTipo(false)}>Annulla</Button>}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(['magazzino', 'da_ordinare', 'expo'] as Origine[]).map((o) => {
+                  const Icona = ICONA_ORIGINE[o];
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      className={cn('flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-4 text-base font-bold transition-shadow hover:shadow-md', COLORE_ORIGINE[o])}
+                      onClick={() => {
+                        setSceltaTipo(false);
+                        if (o === 'da_ordinare') aggiungiDaOrdinare();
+                        else setScelta(o);
+                      }}
+                    >
+                      <Icona className="h-5 w-5" /> {ETICHETTA_ORIGINE[o]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )
         )}
       </Card>
 
