@@ -9,6 +9,24 @@ Ultimo aggiornamento: **12 dicembre 2026**. Aggiorna questo file alla fine di og
 si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
 collegamento delle schermate.
 
+## Stato al 13/12/2026 — pronto per l'uso nelle sedi
+
+Il gestionale nuovo (cartella `src/nuovo`, backend Supabase `vlvmwlwzxnnizwhscvfn`) è completo per il lavoro
+quotidiano sui 3 livelli. Pagine: Inizio, Nuova vendita (Magazzino / Da ordinare / Expo, azienda, autoscala,
+allegati, avviso clienti doppi), Vendite, scheda vendita (acconti/saldo, logistica, correzioni del livello 3,
+allegati, stampa), Clienti, Ordini e consegne, Magazzino ed expo, Aziende, Acconti da confermare, Riepiloghi
+(CSV), Registro modifiche, Utenti e sedi (account, password provvisorie, Telegram).
+Stampa: **riusa il modello scelto** (`FamiliarSalesDocument` "Documento vendita" e `LegacyDeliveryNote` "Bolla")
+tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sostituire con un altro layout.
+
+**Da fare / aperto**
+- Telegram: Gaetano crea il bot con @BotFather e mette il token nei segreti Edge Functions (`TELEGRAM_BOT_TOKEN`);
+  poi Ester collega il suo Telegram da Utenti e sedi. Il pianificatore (pg_cron, ogni minuto) è già attivo.
+- Supabase a pagamento prima di gennaio (backup giornalieri), verifica in due passaggi per i livello 3,
+  repository GitHub privato.
+- Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
+- Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
+
 ## Sessione 12/12/2026 (branch `feat/backend-supabase-livelli`)
 
 - `supabase/migrations/`: schema completo (sedi, profili con livello, clienti, aziende (cataloghi), articoli magazzino/expo,
