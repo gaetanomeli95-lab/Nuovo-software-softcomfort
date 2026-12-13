@@ -13,6 +13,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { cn } from '@/lib/utils';
 import { db } from '@/nuovo/supabase';
 import { useSessione } from '@/nuovo/auth/Sessione';
+import { GraffettaSelezione } from '@/nuovo/allegati';
+import { caricaAllegati } from '@/nuovo/allegatiFile';
 import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo, type Azienda } from '@/nuovo/dati';
 import {
   ETICHETTA_ORIGINE,
@@ -245,7 +247,8 @@ export function NuovaVenditaPage() {
   const sedi = useSedi();
 
   const [cliente, setCliente] = useState<Cliente | null>(null);
-  const [consegna, setConsegna] = useState({ indirizzo: '', citta: '', piano: '', ascensore: null as boolean | null, note: '' });
+  const [consegna, setConsegna] = useState({ indirizzo: '', citta: '', piano: '', ascensore: null as boolean | null, autoscala: null as boolean | null, note: '' });
+  const [allegati, setAllegati] = useState<File[]>([]);
   const [righe, setRighe] = useState<RigaBozza[]>([]);
   const [scelta, setScelta] = useState<'magazzino' | 'expo' | null>(null);
   const [trasporto, setTrasporto] = useState('');
@@ -321,8 +324,12 @@ export function NuovaVenditaPage() {
       if (error) throw error;
       return data as string;
     },
-    onSuccess: (idVendita) => {
+    onSuccess: async (idVendita) => {
       toast.success('Vendita salvata');
+      if (idVendita && allegati.length && profilo) {
+        const falliti = await caricaAllegati(idVendita, profilo.id, allegati);
+        if (falliti.length) toast.error(`Vendita salvata, ma questi allegati non sono stati caricati: ${falliti.join(', ')}. Puoi riprovare dalla scheda della vendita.`);
+      }
       void qc.invalidateQueries({ queryKey: ['articoli'] });
       void qc.invalidateQueries({ queryKey: ['vendite'] });
       navigate(idVendita ? `/vendite/${idVendita}` : '/vendite');
@@ -442,6 +449,10 @@ export function NuovaVenditaPage() {
             />
           </div>
         ) : (
+          <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <Plus className="h-4 w-4" /> {righe.length === 0 ? 'Aggiungi il primo articolo:' : 'Aggiungi un altro articolo:'}
+          </p>
           <div className="grid gap-2 sm:grid-cols-3">
             {(['magazzino', 'da_ordinare', 'expo'] as Origine[]).map((o) => {
               const Icona = ICONA_ORIGINE[o];
@@ -452,10 +463,11 @@ export function NuovaVenditaPage() {
                   className={cn('flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-4 text-base font-bold transition-shadow hover:shadow-md', COLORE_ORIGINE[o])}
                   onClick={() => (o === 'da_ordinare' ? aggiungiDaOrdinare() : setScelta(o))}
                 >
-                  <Icona className="h-5 w-5" /> {ETICHETTA_ORIGINE[o]}
+                  <Plus className="h-4 w-4" /><Icona className="h-5 w-5" /> {ETICHETTA_ORIGINE[o]}
                 </button>
               );
             })}
+          </div>
           </div>
         )}
       </Card>
@@ -470,19 +482,26 @@ export function NuovaVenditaPage() {
           <Label htmlFor="cons-citta">Città</Label>
           <Input id="cons-citta" value={consegna.citta} onChange={(e) => setConsegna({ ...consegna, citta: e.target.value })} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="cons-piano">Piano</Label>
             <Input id="cons-piano" value={consegna.piano} onChange={(e) => setConsegna({ ...consegna, piano: e.target.value })} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cons-asc">Ascensore</Label>
-            <select id="cons-asc" className={SELECT_CLASSE} value={consegna.ascensore === null ? '' : consegna.ascensore ? 'si' : 'no'} onChange={(e) => setConsegna({ ...consegna, ascensore: e.target.value === '' ? null : e.target.value === 'si' })}>
-              <option value="">—</option>
-              <option value="si">Sì</option>
-              <option value="no">No</option>
-            </select>
-          </div>
+          {(['ascensore', 'autoscala'] as const).map((campo) => (
+            <div key={campo} className="space-y-1.5">
+              <Label htmlFor={`cons-${campo}`}>{campo === 'ascensore' ? 'Ascensore' : 'Autoscala'}</Label>
+              <select
+                id={`cons-${campo}`}
+                className={SELECT_CLASSE}
+                value={consegna[campo] === null ? '' : consegna[campo] ? 'si' : 'no'}
+                onChange={(e) => setConsegna({ ...consegna, [campo]: e.target.value === '' ? null : e.target.value === 'si' })}
+              >
+                <option value="">—</option>
+                <option value="si">Sì</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+          ))}
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="cons-note">Note</Label>
@@ -515,6 +534,12 @@ export function NuovaVenditaPage() {
             L’acconto viene registrato <b>in rosso (da incassare)</b>. Diventa verde quando l’amministrazione conferma di aver ricevuto i soldi.
           </p>
         )}
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <h2 className="font-semibold">5. Allegati</h2>
+        <p className="text-sm text-muted-foreground">Planimetrie, foto, preventivi firmati… (PDF, JPG, PNG, Word, Excel, fino a 20 MB l’uno). Vengono caricati quando salvi la vendita.</p>
+        <GraffettaSelezione file={allegati} onChange={setAllegati} />
       </Card>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 backdrop-blur lg:left-64">

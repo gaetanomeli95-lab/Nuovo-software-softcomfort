@@ -70,3 +70,18 @@ describe('menu per livello', () => {
     expect(livelloMinimoPer('/registro/abc')).toBe(3);
   });
 });
+
+import { nomeFileSicuro, problemaFile } from './allegatiFile';
+describe('allegati', () => {
+  it('rende sicuro il nome del file per l’archivio', () => {
+    expect(nomeFileSicuro('Planimetria cucina Rossi (v2).PDF')).toBe('Planimetria-cucina-Rossi-v2.pdf');
+    expect(nomeFileSicuro('foto è già.jpeg')).toBe('foto-e-gia.jpeg');
+  });
+  it('rifiuta file troppo grandi o di tipo non accettato', () => {
+    expect(problemaFile(new File(['x'], 'contratto.pdf'))).toBeNull();
+    expect(problemaFile(new File(['x'], 'virus.exe'))).not.toBeNull();
+    const grande = new File(['x'], 'grande.pdf');
+    Object.defineProperty(grande, 'size', { value: 21 * 1024 * 1024 });
+    expect(problemaFile(grande)).not.toBeNull();
+  });
+});

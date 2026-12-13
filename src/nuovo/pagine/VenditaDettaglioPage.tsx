@@ -17,6 +17,7 @@ import { ETICHETTA_ORIGINE } from './venditaBozza';
 import { ETICHETTA_METODO, dataBreve, useVendita, type Acconto, type RigaVendita } from '@/nuovo/vendite';
 import { SedeBadge, StatoBadge } from './VenditePage';
 import { idSaldo } from '@/nuovo/riepiloghi';
+import { AllegatiVendita } from '@/nuovo/allegati';
 import { AggiungiRiga, CorreggiAcconto, CorreggiRiga, CorreggiVendita } from './CorrezioniAdmin';
 
 const COLORE_ORIGINE = {
@@ -172,7 +173,7 @@ export function VenditaDettaglioPage() {
           {v.cliente_telefono && <p><a className="underline" href={`tel:${v.cliente_telefono}`}>{v.cliente_telefono}</a></p>}
           <p>{[v.indirizzo_consegna, v.citta_consegna].filter(Boolean).join(', ') || 'Indirizzo non indicato'}</p>
           <p className="text-muted-foreground">
-            Piano {v.piano || '—'} · Ascensore {v.ascensore === null ? '—' : v.ascensore ? 'sì' : 'no'}
+            Piano {v.piano || '—'} · Ascensore {v.ascensore === null ? '—' : v.ascensore ? 'sì' : 'no'} · Autoscala {v.autoscala == null ? '—' : v.autoscala ? 'sì' : 'no'}
           </p>
           {v.note && <p className="rounded bg-muted px-2 py-1">{v.note}</p>}
         </Card>
@@ -334,6 +335,11 @@ export function VenditaDettaglioPage() {
             />
           </div>
         )}
+      </Card>
+
+      <Card className="p-4">
+        <h2 className="mb-3 font-semibold">Allegati</h2>
+        {profilo && <AllegatiVendita venditaId={v.id} utenteId={profilo.id} puoEliminare={livello === 3} />}
       </Card>
 
       {livello === 3 && (

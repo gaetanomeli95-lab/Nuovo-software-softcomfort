@@ -341,6 +341,8 @@ export function CorreggiVendita({ vendita }: { vendita: VenditaRiepilogo }) {
     indirizzo_consegna: vendita.indirizzo_consegna ?? '',
     citta_consegna: vendita.citta_consegna ?? '',
     piano: vendita.piano ?? '',
+    ascensore: vendita.ascensore === null ? '' : vendita.ascensore ? 'si' : 'no',
+    autoscala: vendita.autoscala == null ? '' : vendita.autoscala ? 'si' : 'no',
     note: vendita.note ?? '',
     trasporto: String(vendita.trasporto ?? 0),
     sconto: String(vendita.sconto ?? 0),
@@ -358,6 +360,8 @@ export function CorreggiVendita({ vendita }: { vendita: VenditaRiepilogo }) {
         indirizzo_consegna: f.indirizzo_consegna.trim() || null,
         citta_consegna: f.citta_consegna.trim() || null,
         piano: f.piano.trim() || null,
+        ascensore: f.ascensore === '' ? null : f.ascensore === 'si',
+        autoscala: f.autoscala === '' ? null : f.autoscala === 'si',
         note: f.note.trim() || null,
         trasporto,
         sconto,
@@ -397,6 +401,13 @@ export function CorreggiVendita({ vendita }: { vendita: VenditaRiepilogo }) {
       <div className="grid grid-cols-2 gap-3">
         <Campo id="cv-citta" label="Città"><Input id="cv-citta" value={f.citta_consegna} onChange={(e) => setF({ ...f, citta_consegna: e.target.value })} /></Campo>
         <Campo id="cv-piano" label="Piano"><Input id="cv-piano" value={f.piano} onChange={(e) => setF({ ...f, piano: e.target.value })} /></Campo>
+        {(['ascensore', 'autoscala'] as const).map((campo) => (
+          <Campo key={campo} id={`cv-${campo}`} label={campo === 'ascensore' ? 'Ascensore' : 'Autoscala'}>
+            <select id={`cv-${campo}`} className={SELECT_CLASSE} value={f[campo]} onChange={(e) => setF({ ...f, [campo]: e.target.value })}>
+              <option value="">—</option><option value="si">Sì</option><option value="no">No</option>
+            </select>
+          </Campo>
+        ))}
         <Campo id="cv-trasp" label="Trasporto €"><Input id="cv-trasp" type="number" min={0} step="0.01" value={f.trasporto} onChange={(e) => setF({ ...f, trasporto: e.target.value })} /></Campo>
         <Campo id="cv-sconto" label="Sconto €"><Input id="cv-sconto" type="number" min={0} step="0.01" value={f.sconto} onChange={(e) => setF({ ...f, sconto: e.target.value })} /></Campo>
       </div>

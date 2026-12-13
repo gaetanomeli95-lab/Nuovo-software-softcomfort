@@ -19,6 +19,7 @@ export interface VenditaRiepilogo {
   citta_consegna: string | null;
   piano: string | null;
   ascensore: boolean | null;
+  autoscala: boolean | null;
   note: string | null;
   trasporto: number;
   sconto: number;

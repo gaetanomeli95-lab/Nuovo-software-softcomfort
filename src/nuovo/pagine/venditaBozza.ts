@@ -71,7 +71,7 @@ export function payloadVendita(dati: {
   clienteId: string;
   sedeId?: string | null;
   righe: RigaBozza[];
-  consegna: { indirizzo: string; citta: string; piano: string; ascensore: boolean | null; note: string };
+  consegna: { indirizzo: string; citta: string; piano: string; ascensore: boolean | null; autoscala?: boolean | null; note: string };
   trasporto: string;
   acconto: { importo: string; metodo: string; note: string };
 }) {
@@ -83,6 +83,7 @@ export function payloadVendita(dati: {
     citta_consegna: dati.consegna.citta,
     piano: dati.consegna.piano,
     ascensore: dati.consegna.ascensore,
+    autoscala: dati.consegna.autoscala ?? null,
     note: dati.consegna.note,
     trasporto: Math.max(0, numero(dati.trasporto)),
     righe: dati.righe.map((r) => ({

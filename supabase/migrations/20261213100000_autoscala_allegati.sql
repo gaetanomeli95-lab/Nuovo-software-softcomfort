@@ -148,13 +148,16 @@ begin
 end;
 $$;
 
--- La vista di riepilogo va ricreata per includere la nuova colonna (v.*).
-drop view public.vendite_riepilogo;
-create view public.vendite_riepilogo
+-- Vista di riepilogo: stesse colonne di prima, in più "autoscala" in fondo
+-- (create or replace permette solo di aggiungere colonne alla fine: nessun dato viene toccato).
+create or replace view public.vendite_riepilogo
 with (security_invoker = on)
 as
 select
-  v.*,
+  v.id, v.numero, v.data, v.sede_id, v.venditore_id, v.cliente_id,
+  v.indirizzo_consegna, v.citta_consegna, v.piano, v.ascensore, v.note,
+  v.trasporto, v.sconto, v.stato, v.data_consegna_prevista, v.ora_consegna,
+  v.note_logistica, v.created_at, v.updated_at,
   c.nome as cliente_nome,
   c.telefono as cliente_telefono,
   s.nome as sede_nome,
@@ -166,7 +169,8 @@ select
   coalesce(a.da_incassare, 0) as acconti_da_incassare,
   greatest(coalesce(r.totale_merce, 0) + v.trasporto - v.sconto - coalesce(a.versato, 0), 0) as residuo,
   coalesce(r.righe_da_ordinare, 0) as righe_da_ordinare,
-  coalesce(r.righe_totali, 0) as righe_totali
+  coalesce(r.righe_totali, 0) as righe_totali,
+  v.autoscala
 from public.vendite v
 join public.clienti c on c.id = v.cliente_id
 join public.sedi s on s.id = v.sede_id
