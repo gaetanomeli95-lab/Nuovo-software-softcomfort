@@ -48,6 +48,9 @@ collegamento delle schermate.
    Ordini e consegne di Tiziana (Da ordinare per azienda / In arrivo / Da consegnare), Acconti da confermare (livello 3),
    avvisi in tempo reale per livello 2+. Corretti: pulsante Salva che bloccava senza spiegare (database vuoto), sede
    della vendita per il livello 3. Restano: Clienti (con avviso doppioni), Registro modifiche, Riepiloghi, Telegram.
+   **13/12:** correzioni del livello 3 nella scheda vendita (pagamenti, articoli, dati vendita), stampa A4 del documento
+   di vendita, Riepiloghi con esportazione CSV ed etichetta SALDO. Mancano: Clienti (doppioni), Registro modifiche, Telegram,
+   dati aziendali sulla stampa (ragione sociale, P.IVA, indirizzo, telefono: da chiedere a Gaetano).
    **Ordine concordato per le pagine:** 1) Aziende + Magazzino/Expo (livello 2), 2) Nuova vendita,
    3) Vendite + scheda cliente con residuo, 4) Ordini e consegne di Tiziana con avvisi in tempo reale,
    5) Acconti da confermare, Registro, Riepiloghi (livello 3), 6) Telegram.
