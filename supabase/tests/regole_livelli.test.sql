@@ -50,6 +50,8 @@ insert into public._t values ('v1', public.crea_vendita('{
   "sede_id": "aaaaaaaa-0000-0000-0000-000000000002",
   "data": "2020-01-01",
   "sconto": 500,
+  "ascensore": false,
+  "autoscala": true,
   "righe": [
     {"origine": "magazzino", "articolo_id": "cccccccc-0000-0000-0000-000000000001", "quantita": 1},
     {"origine": "da_ordinare", "descrizione": "Cucina ALP 3,60 m", "azienda_id": "bbbbbbbb-0000-0000-0000-000000000001", "quantita": 1, "prezzo_unitario": 2000}
@@ -65,11 +67,29 @@ begin
   assert v.data = current_date, 'il livello 1 non può cambiare la data';
   assert v.sede_id = 'aaaaaaaa-0000-0000-0000-000000000001', 'il livello 1 vende solo nella propria sede';
   assert v.sconto = 0, 'il livello 1 non può fare sconti';
+  assert v.autoscala and not v.ascensore, 'autoscala e ascensore salvati';
   assert v.totale = 3000, 'totale ' || v.totale;
   assert v.acconti_da_incassare = 300 and v.acconti_incassati = 0, 'acconto del livello 1 sempre rosso';
   assert v.residuo = 2700, 'residuo ' || v.residuo;
   assert v.stato = 'da_ordinare', 'stato iniziale ' || v.stato;
   assert (select quantita from public.articoli where codice = 'DIV01') = 0, 'divano scalato dal magazzino';
+end $$;
+
+\echo '--- Livello 1: autoscala e allegati'
+do $$
+declare vid uuid := (select valore from public._t where chiave = 'v1'); n integer;
+begin
+  insert into public.vendita_allegati (vendita_id, nome, percorso, tipo, dimensione)
+  values (vid, 'Planimetria cucina.pdf', vid || '/x-planimetria.pdf', 'application/pdf', 120000);
+  assert (select count(*) from public.vendita_allegati where vendita_id = vid) = 1, 'allegato caricato';
+  delete from public.vendita_allegati where vendita_id = vid; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha eliminato un allegato';
+  begin
+    insert into public.vendita_allegati (vendita_id, nome, percorso, caricato_da)
+    values (vid, 'Falso.pdf', vid || '/falso.pdf', '11111111-0000-0000-0000-000000000004');
+    raise exception 'DOVEVA FALLIRE: allegato a nome di un altro';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 \echo '--- Livello 1: non può modificare, cancellare, confermare o vedere dati riservati'
