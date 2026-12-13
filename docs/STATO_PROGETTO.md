@@ -27,6 +27,22 @@ tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sost
 - Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
 - Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
 
+## Sicurezza (13/12/2026 sera)
+
+- **Verifica in due passaggi obbligatoria per il livello 3** (codice TOTP dal telefono). Il database tratta un
+  livello 3 entrato solo con la password come livello 2 (`private.livello()` guarda `aal2`, migrazione
+  `20261213140000_sicurezza.sql`, prove in `regole_livelli.test.sql`). Anche le funzioni `gestisci-utenti` e
+  `telegram` pretendono `aal2`. Schermate: `src/nuovo/auth/VerificaDuePassaggi.tsx`. Telefono perso: l'altro
+  amministratore preme "Azzera codice telefono" in Utenti e sedi (azione `azzera_verifica`).
+- **Avvisi Telegram di sicurezza** (sempre, chiunque sia): nuovo account, attivato/disattivato, livello cambiato,
+  password reimpostata, codice telefono azzerato.
+- **Intestazioni di sicurezza** in `vercel.json` (CSP, niente inserimento in altri siti, nosniff, ecc.). Caratteri
+  ospitati in locale (`@fontsource`), niente più Google Fonts.
+- **Copia di riserva**: in Utenti e sedi un pulsante scarica uno ZIP con tutte le tabelle (JSON + CSV per Excel)
+  e tutti gli allegati (`src/nuovo/copiaRiserva.ts`). Promemoria Telegram ogni lunedì alle 9:07.
+- Da fare dal titolare: verifica in due passaggi su Supabase, GitHub, Vercel e email; cambiare la password del
+  database; piano Pro Supabase (backup giornalieri e controllo password rubate); repository privato.
+
 ## DDT, telefono e Telegram (13/12/2026 sera)
 
 - La "Bolla" è ora un vero **Documento di trasporto (DDT, D.P.R. 472/1996)** senza prezzi né acconti:

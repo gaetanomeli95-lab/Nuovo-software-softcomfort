@@ -8,6 +8,9 @@
 //   { "azione": "crea", "nome_utente": "marco.rossi" | "email@vera.it", "nome": "Marco Rossi",
 //     "livello": 1|2|3, "sede_id": uuid | null }
 //   { "azione": "reimposta_password", "utente_id": uuid }
+//   { "azione": "azzera_verifica", "utente_id": uuid }   toglie il telefono collegato (telefono perso o cambiato)
+// Chi chiama deve essere livello 3 ed essere entrato con il codice dal telefono (aal2).
+// Le operazioni delicate mandano un avviso di sicurezza su Telegram.
 // Risposta: { "password_provvisoria": "..." } da comunicare a voce; al primo accesso va cambiata.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -40,6 +43,17 @@ function passwordProvvisoria(): string {
   return p;
 }
 
+/** Livello di garanzia dell'accesso scritto nel token (già verificato da getUser). */
+function garanzia(req: Request): string {
+  try {
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const parte = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(parte.padEnd(parte.length + ((4 - (parte.length % 4)) % 4), '='))).aal ?? 'aal1';
+  } catch {
+    return 'aal1';
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return risposta({ errore: 'Metodo non consentito' }, 405);
@@ -58,12 +72,18 @@ Deno.serve(async (req) => {
   const admin = createClient(url, chiaveServizio, { auth: { persistSession: false } });
   const { data: profilo } = await admin
     .from('profili')
-    .select('livello, attivo')
+    .select('nome, livello, attivo')
     .eq('id', datiUtente.user.id)
     .maybeSingle();
   if (!profilo?.attivo || profilo.livello !== 3) {
     return risposta({ errore: 'Solo l’amministrazione può gestire gli account' }, 403);
   }
+  if (garanzia(req) !== 'aal2') {
+    return risposta({ errore: 'Serve il codice dal telefono: esci e rientra.' }, 403);
+  }
+  const avvisa = (testo: string) => admin.rpc('telegram_avviso_sicurezza', { messaggio: testo });
+  const nomeDi = async (id: string) =>
+    (await admin.from('profili').select('nome').eq('id', id).maybeSingle()).data?.nome ?? 'utente';
 
   let corpo: Record<string, unknown>;
   try {
@@ -122,7 +142,24 @@ Deno.serve(async (req) => {
       user_metadata: { ...esistente.user.user_metadata, deve_cambiare_password: true },
     });
     if (error) return risposta({ errore: 'Reimpostazione non riuscita' }, 500);
+    await avvisa(`password reimpostata per ${await nomeDi(utenteId)}. Da: ${profilo.nome}.`);
     return risposta({ password_provvisoria: password });
+  }
+
+  if (corpo.azione === 'azzera_verifica') {
+    const utenteId = String(corpo.utente_id ?? '');
+    if (!utenteId) return risposta({ errore: 'Utente mancante' }, 400);
+    if (utenteId === datiUtente.user.id) {
+      return risposta({ errore: 'Non puoi azzerare il tuo: chiedilo all’altro amministratore.' }, 400);
+    }
+    const { data: fattori, error: errElenco } = await admin.auth.admin.mfa.listFactors({ userId: utenteId });
+    if (errElenco) return risposta({ errore: 'Utente non trovato' }, 404);
+    for (const f of fattori?.factors ?? []) {
+      const { error } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId: utenteId });
+      if (error) return risposta({ errore: 'Azzeramento non riuscito' }, 500);
+    }
+    await avvisa(`codice telefono azzerato per ${await nomeDi(utenteId)}. Da: ${profilo.nome}. Al prossimo accesso collegherà un telefono nuovo.`);
+    return risposta({ azzerati: fattori?.factors?.length ?? 0 });
   }
 
   return risposta({ errore: 'Azione sconosciuta' }, 400);
