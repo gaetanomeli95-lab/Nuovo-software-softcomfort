@@ -1,147 +1,85 @@
 import { useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, FileText, Info, Printer, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { euro } from '@/nuovo/dati';
-import { ETICHETTA_METODO, dataBreve, useVendita } from '@/nuovo/vendite';
+import { LegacyDeliveryNote } from '@/features/selling-bills/LegacyDeliveryNote';
+import { FamiliarSalesDocument } from '@/features/selling-bills/FamiliarSalesDocument';
+import { useVendita } from '@/nuovo/vendite';
+import { venditaPerStampa } from '@/nuovo/stampaAdattatore';
 
-/**
- * Documento di vendita da consegnare al cliente (A4).
- * È un documento gestionale: NON è una fattura né un documento fiscale.
- */
+type TipoStampa = 'documento' | 'bolla';
+
+/** Stesse regole di stampa del modello scelto (SellingBillPrintPage). */
+const STILE_STAMPA = `
+  @page { size: A4; margin: 8mm; }
+  .print-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print {
+    html, body, #root { background: white !important; }
+    .print-toolbar { display: none !important; }
+    .print-sheet { zoom: 0.93; width: auto !important; min-height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; color: #111 !important; }
+    tr { break-inside: avoid; }
+    .print-brand-logo-wrap { min-height: 31mm; align-items: center; }
+    .print-brand-logo { width: 158mm !important; max-width: 158mm !important; height: 34mm !important; filter: grayscale(1) contrast(2.25) !important; opacity: 1 !important; }
+    .print-brand-rule { height: 2px !important; background: #111 !important; }
+    .print-brand-company { border-color: #111 !important; color: #111 !important; font-size: 9.5px !important; font-weight: 700 !important; }
+    .print-sheet table, .print-sheet section, .print-sheet header { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+`;
+
 export function StampaVenditaPage() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const tipo: TipoStampa = params.get('tipo') === 'bolla' ? 'bolla' : 'documento';
   const q = useVendita(id);
   const v = q.data?.vendita;
 
   useEffect(() => {
-    if (v) document.title = `Documento di vendita ${v.numero}`;
+    if (v) document.title = `${tipo === 'bolla' ? 'Bolla' : 'Documento di vendita'} ${v.numero}`;
     return () => {
       document.title = 'Gestionale Soft Comfort';
     };
-  }, [v]);
+  }, [v, tipo]);
 
-  if (q.isLoading) return <p className="p-8">Caricamento…</p>;
-  if (!v) return <p className="p-8">Vendita non trovata.</p>;
+  if (q.isLoading) {
+    return <div className="grid min-h-screen place-items-center bg-[#f3efe9] text-sm text-muted-foreground">Preparazione documento…</div>;
+  }
+  if (!v || !id) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f3efe9] p-6 text-center">
+        <div>
+          <p className="font-display text-2xl font-bold">Documento non disponibile</p>
+          <Button className="mt-5" asChild><Link to="/vendite">Torna alle vendite</Link></Button>
+        </div>
+      </div>
+    );
+  }
 
-  const righe = q.data!.righe;
-  const pagamenti = q.data!.acconti;
-  const merce = righe.reduce((t, r) => t + r.quantita * Number(r.prezzo_unitario), 0);
+  const bill = venditaPerStampa(v, q.data!.righe, q.data!.acconti);
 
   return (
-    <div className="min-h-screen bg-zinc-200 py-6 print:bg-white print:py-0">
-      <style>{'@page { size: A4; margin: 12mm; }'}</style>
-
-      <div className="mx-auto mb-4 flex max-w-[210mm] items-center justify-between px-2 print:hidden">
-        <Link to={`/vendite/${v.id}`} className="inline-flex items-center gap-1 text-sm text-zinc-700 hover:text-black">
-          <ArrowLeft className="h-4 w-4" /> Torna alla vendita
-        </Link>
-        <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> Stampa</Button>
+    <div className="min-h-screen bg-[#ece7e1] text-[#251f1d] print:min-h-0 print:bg-white">
+      <style>{STILE_STAMPA}</style>
+      <div className="print-toolbar sticky top-0 z-20 border-b border-[#ded6cf] bg-[#f7f3ee]/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-[210mm] flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link to={`/vendite/${id}`}><ArrowLeft className="h-4 w-4" /> Torna alla vendita</Link>
+          </Button>
+          <div className="flex items-center gap-2 rounded-xl border border-[#eadfcf] bg-[#fffaf1] px-3 py-2 text-[11px] text-[#735728]">
+            <Info className="h-4 w-4 shrink-0" />
+            <span>Per un PDF pulito, nella finestra di stampa disattiva <strong>Intestazioni e piè di pagina</strong>.</span>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button variant={tipo === 'documento' ? 'default' : 'outline'} asChild>
+              <Link to={`/vendite/${id}/stampa?tipo=documento`}><FileText className="h-4 w-4" /> Documento vendita</Link>
+            </Button>
+            <Button variant={tipo === 'bolla' ? 'default' : 'outline'} asChild>
+              <Link to={`/vendite/${id}/stampa?tipo=bolla`}><Truck className="h-4 w-4" /> Bolla</Link>
+            </Button>
+            <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Stampa / Salva PDF</Button>
+          </div>
+        </div>
       </div>
-
-      <article className="mx-auto max-w-[210mm] bg-white p-[12mm] text-[11pt] leading-snug text-black shadow-lg print:max-w-none print:p-0 print:shadow-none">
-        <header className="flex items-start justify-between gap-6 border-b-2 border-black pb-4">
-          <div className="flex items-center gap-3">
-            <img src="/softcomfort-logo.png" alt="" className="h-16 w-16 rounded-lg" />
-            <div>
-              <p className="text-[16pt] font-bold">Soft Comfort Arredamenti</p>
-              <p className="text-[10pt]">Sede: {v.sede_nome}</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-[9pt] uppercase tracking-wide">Documento di vendita</p>
-            <p className="text-[18pt] font-bold">N. {v.numero}</p>
-            <p>del {dataBreve(v.data)}</p>
-            <p className="text-[9pt]">Venditore: {v.venditore_nome ?? '—'}</p>
-          </div>
-        </header>
-
-        <section className="mt-4 grid grid-cols-2 gap-4">
-          <div className="rounded border border-zinc-400 p-3">
-            <p className="text-[9pt] font-bold uppercase tracking-wide">Cliente</p>
-            <p className="text-[12pt] font-semibold">{v.cliente_nome}</p>
-            {v.cliente_telefono && <p>Tel. {v.cliente_telefono}</p>}
-          </div>
-          <div className="rounded border border-zinc-400 p-3">
-            <p className="text-[9pt] font-bold uppercase tracking-wide">Consegna</p>
-            <p>{[v.indirizzo_consegna, v.citta_consegna].filter(Boolean).join(', ') || '—'}</p>
-            <p>Piano {v.piano || '—'} · Ascensore {v.ascensore === null ? '—' : v.ascensore ? 'sì' : 'no'}</p>
-            <p>Data prevista: {v.data_consegna_prevista ? `${dataBreve(v.data_consegna_prevista)}${v.ora_consegna ? ` · ${v.ora_consegna}` : ''}` : 'da concordare'}</p>
-          </div>
-        </section>
-
-        <table className="mt-5 w-full border-collapse text-[10pt]">
-          <thead>
-            <tr className="border-b-2 border-black text-left">
-              <th className="py-1.5 pr-2">Articolo</th>
-              <th className="py-1.5 pr-2">Azienda</th>
-              <th className="py-1.5 pr-2">Disponibilità</th>
-              <th className="py-1.5 pr-2 text-center">Q.tà</th>
-              <th className="py-1.5 pr-2 text-right">Prezzo</th>
-              <th className="py-1.5 text-right">Importo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {righe.map((r) => (
-              <tr key={r.id} className="border-b border-zinc-300 align-top">
-                <td className="py-1.5 pr-2">{r.descrizione}{r.codice && <span className="block text-[8pt] text-zinc-600">Cod. {r.codice}</span>}</td>
-                <td className="py-1.5 pr-2">{r.aziende?.nome ?? '—'}</td>
-                <td className="py-1.5 pr-2">{r.origine === 'da_ordinare' ? 'Su ordinazione' : r.origine === 'expo' ? 'Pezzo esposto' : 'Disponibile'}</td>
-                <td className="py-1.5 pr-2 text-center">{r.quantita}</td>
-                <td className="py-1.5 pr-2 text-right">{euro(r.prezzo_unitario)}</td>
-                <td className="py-1.5 text-right">{euro(r.quantita * Number(r.prezzo_unitario))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <section className="mt-4 flex justify-between gap-6">
-          <div className="flex-1">
-            <p className="text-[9pt] font-bold uppercase tracking-wide">Pagamenti ricevuti</p>
-            {pagamenti.length === 0 ? (
-              <p>Nessuno</p>
-            ) : (
-              <table className="w-full text-[10pt]">
-                <tbody>
-                  {pagamenti.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-0.5 pr-2">{dataBreve(p.data)}</td>
-                      <td className="py-0.5 pr-2">{ETICHETTA_METODO[p.metodo] ?? p.metodo}</td>
-                      <td className="py-0.5 text-right">{euro(p.importo)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-          <table className="w-64 text-[10pt]">
-            <tbody>
-              <tr><td className="py-0.5">Merce</td><td className="py-0.5 text-right">{euro(merce)}</td></tr>
-              {Number(v.trasporto) > 0 && <tr><td className="py-0.5">Trasporto e montaggio</td><td className="py-0.5 text-right">{euro(v.trasporto)}</td></tr>}
-              {Number(v.sconto) > 0 && <tr><td className="py-0.5">Sconto</td><td className="py-0.5 text-right">− {euro(v.sconto)}</td></tr>}
-              <tr className="border-t border-black font-bold"><td className="py-1">Totale</td><td className="py-1 text-right">{euro(v.totale)}</td></tr>
-              <tr><td className="py-0.5">Versato</td><td className="py-0.5 text-right">{euro(v.acconti_versati)}</td></tr>
-              <tr className="border-t-2 border-black text-[12pt] font-bold"><td className="py-1">Da saldare</td><td className="py-1 text-right">{euro(v.residuo)}</td></tr>
-            </tbody>
-          </table>
-        </section>
-
-        {v.note && (
-          <section className="mt-4 rounded border border-zinc-400 p-3">
-            <p className="text-[9pt] font-bold uppercase tracking-wide">Note</p>
-            <p className="whitespace-pre-wrap">{v.note}</p>
-          </section>
-        )}
-
-        <section className="mt-12 grid grid-cols-2 gap-10 text-[10pt]">
-          <div className="border-t border-black pt-1 text-center">Firma del cliente</div>
-          <div className="border-t border-black pt-1 text-center">Per Soft Comfort</div>
-        </section>
-
-        <footer className="mt-8 border-t border-zinc-300 pt-2 text-center text-[8pt] text-zinc-600">
-          Documento di vendita gestionale. Non costituisce fattura né documento fiscale.
-        </footer>
-      </article>
+      {tipo === 'bolla' ? <LegacyDeliveryNote bill={bill} riferimento={v.numero} /> : <FamiliarSalesDocument bill={bill} riferimento={v.numero} />}
     </div>
   );
 }

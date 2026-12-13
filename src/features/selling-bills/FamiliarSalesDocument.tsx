@@ -15,10 +15,10 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-export function FamiliarSalesDocument({ bill }: { bill: SellingBill }) {
+export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill; /** Numero da mostrare come riferimento (nuovo gestionale). */ riferimento?: string }) {
   const payment = getPaymentSummary(bill);
   const deposits = bill.deposits ?? [];
-  const ref = bill.uuid.slice(0, 8).toUpperCase();
+  const ref = riferimento ?? bill.uuid.slice(0, 8).toUpperCase();
   const commissionNotes = parseCommissionNotes(bill.notes);
 
   return (
