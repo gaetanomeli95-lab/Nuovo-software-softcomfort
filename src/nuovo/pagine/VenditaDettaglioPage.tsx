@@ -180,10 +180,10 @@ export function VenditaDettaglioPage() {
 
         <Card className="space-y-2 p-4 text-sm">
           <h2 className="flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4" /> Consegna prevista</h2>
-          <p className="text-base font-semibold">{v.data_consegna_prevista ? `${dataBreve(v.data_consegna_prevista)}${v.ora_consegna ? ` · ${v.ora_consegna}` : ''}` : 'Da pianificare'}</p>
+          <p className="text-base font-semibold">{v.data_consegna_prevista ? `${dataBreve(v.data_consegna_prevista)}${v.ora_consegna ? ` · ${v.ora_consegna.slice(0, 5)}` : ''}` : 'Da pianificare'}</p>
           {v.note_logistica && <p className="rounded bg-muted px-2 py-1">{v.note_logistica}</p>}
           {puoLogistica && !consegna && (
-            <Button variant="outline" size="sm" onClick={() => setConsegna({ data: v.data_consegna_prevista ?? '', ora: v.ora_consegna ?? '', note: '' })}>
+            <Button variant="outline" size="sm" onClick={() => setConsegna({ data: v.data_consegna_prevista ?? '', ora: v.ora_consegna?.slice(0, 5) ?? '', note: '' })}>
               <Truck className="mr-1.5 h-4 w-4" /> Pianifica consegna
             </Button>
           )}

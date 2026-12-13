@@ -181,7 +181,7 @@ export function LogisticaPage() {
                   </div>
                   <span className={cn('flex items-center gap-1 text-sm', v.data_consegna_prevista ? 'font-semibold' : 'text-amber-700')}>
                     <CalendarClock className="h-4 w-4" />
-                    {v.data_consegna_prevista ? `${dataBreve(v.data_consegna_prevista)}${v.ora_consegna ? ` · ${v.ora_consegna}` : ''}` : 'Consegna da pianificare'}
+                    {v.data_consegna_prevista ? `${dataBreve(v.data_consegna_prevista)}${v.ora_consegna ? ` · ${v.ora_consegna.slice(0, 5)}` : ''}` : 'Consegna da pianificare'}
                   </span>
                 </div>
                 <ul className="divide-y">

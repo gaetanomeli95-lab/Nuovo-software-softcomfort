@@ -368,7 +368,7 @@ export function NuovaVenditaPage() {
   const giaScelti = new Set(righe.map((r) => r.articoloId).filter(Boolean) as string[]);
 
   return (
-    <div className="space-y-5 pb-24">
+    <div className="space-y-5">
       <PageHeader
         title="Nuova vendita"
         description={!sceglieSede && profilo?.sedeNome ? `Sede: ${profilo.sedeNome}` : 'Compila cliente, articoli e acconto.'}
@@ -584,13 +584,13 @@ export function NuovaVenditaPage() {
         <GraffettaSelezione file={allegati} onChange={setAllegati} />
       </Card>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 backdrop-blur lg:left-64">
+      <div className="sticky bottom-0 z-20 -mx-4 -mb-4 border-t bg-background/95 backdrop-blur sm:-mx-6 sm:-mb-6 lg:-mx-8 lg:-mb-7">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
             <span>Totale <b>{euro(totali.totale)}</b></span>
             <span>Acconto <b>{euro(totali.acconto)}</b></span>
             <span>Da saldare <b>{euro(totali.residuo)}</b></span>
-            <span className="text-muted-foreground">{totali.pronti} pronti · {totali.daOrdinare} da ordinare</span>
+            <span className="hidden text-muted-foreground sm:inline">{totali.pronti} pronti · {totali.daOrdinare} da ordinare</span>
           </div>
           <Button
             disabled={salva.isPending}

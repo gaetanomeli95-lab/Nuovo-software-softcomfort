@@ -120,6 +120,77 @@ export function MagazzinoPage() {
         (nomeAzienda.get(a.azienda_id ?? '') ?? '').toLowerCase().includes(testo)),
   );
 
+
+  // Controlli di una riga, usati sia nella tabella (computer) sia nelle schede (telefono).
+  const quantita = (a: Articolo) => (
+                  <div className="flex items-center justify-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label={`Togli un pezzo di ${a.descrizione}`}
+                      disabled={a.quantita === 0 || rettifica.isPending}
+                      onClick={() => rettifica.mutate({ id: a.id, differenza: -1 })}
+                    >
+                      <Minus className="h-3 w-3" />
+                    </Button>
+                    <span className={cn('w-8 text-center font-semibold', a.quantita === 0 && 'text-destructive')}>{a.quantita}</span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label={`Aggiungi un pezzo di ${a.descrizione}`}
+                      disabled={rettifica.isPending}
+                      onClick={() => rettifica.mutate({ id: a.id, differenza: 1 })}
+                    >
+                      <Plus className="h-3 w-3" />
+                    </Button>
+                  </div>
+  );
+  const prezzo = (a: Articolo) => (
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    aria-label={`Prezzo di ${a.descrizione}`}
+                    defaultValue={a.prezzo_vendita ?? ''}
+                    className="h-8 w-28"
+                    onBlur={(e) => {
+                      const v = e.target.value === '' ? null : Number(e.target.value);
+                      if (v !== a.prezzo_vendita) aggiorna.mutate({ id: a.id, campi: { prezzo_vendita: v } });
+                    }}
+                  />
+  );
+  const costo = (a: Articolo) => (
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      aria-label={`Prezzo di acquisto di ${a.descrizione}`}
+                      defaultValue={costi.data?.get(a.id) ?? ''}
+                      key={`${a.id}-${costi.data?.get(a.id) ?? ''}`}
+                      className="h-8 w-28"
+                      onBlur={(e) => {
+                        const v = e.target.value === '' ? null : Number(e.target.value);
+                        if (v !== (costi.data?.get(a.id) ?? null)) salvaCosto.mutate({ id: a.id, prezzo: v });
+                      }}
+                    />
+  );
+  const togli = (a: Articolo) => (
+                  <ConfirmDialog
+                    trigger={
+                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Togli ${a.descrizione} dall'elenco`}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    }
+                    title="Togliere l’articolo dall’elenco?"
+                    description={`“${a.descrizione}” non comparirà più tra la merce disponibile. Le vendite già fatte restano.`}
+                    confirmLabel="Togli"
+                    destructive
+                    onConfirm={() => aggiorna.mutateAsync({ id: a.id, campi: { attivo: false } }).catch(() => undefined)}
+                  />
+  );
+
   return (
     <div className="space-y-5">
       <PageHeader title="Magazzino ed expo" description="La merce si scala da sola quando viene venduta e torna disponibile se la vendita viene annullata." />
@@ -187,7 +258,28 @@ export function MagazzinoPage() {
         <div className="border-b p-3">
           <Input placeholder="Cerca per descrizione, codice o azienda…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Cerca articolo" className="max-w-sm" />
         </div>
-        <table className="w-full text-sm">
+        <ul className="divide-y sm:hidden">
+          {elenco.map((a) => (
+            <li key={a.id} className="space-y-2 px-3 py-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold">{a.descrizione}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {[a.codice, nomeAzienda.get(a.azienda_id ?? '') ?? 'azienda mancante', ubicazione === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                {togli(a)}
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div><p className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Disponibili</p>{quantita(a)}</div>
+                <div><p className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Prezzo vendita</p>{prezzo(a)}</div>
+                {vedeCosti && <div><p className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Acquisto</p>{costo(a)}</div>}
+              </div>
+            </li>
+          ))}
+          {articoli.data && elenco.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nessun articolo.</li>}
+        </ul>
+        <table className="hidden w-full text-sm sm:table">
           <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Codice</th>
@@ -208,74 +300,18 @@ export function MagazzinoPage() {
                 <td className="px-3 py-1.5">{nomeAzienda.get(a.azienda_id ?? '') ?? <span className="text-destructive">manca</span>}</td>
                 <td className="px-3 py-1.5">{ubicazione === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione}</td>
                 <td className="px-3 py-1.5">
-                  <div className="flex items-center justify-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-7 w-7"
-                      aria-label={`Togli un pezzo di ${a.descrizione}`}
-                      disabled={a.quantita === 0 || rettifica.isPending}
-                      onClick={() => rettifica.mutate({ id: a.id, differenza: -1 })}
-                    >
-                      <Minus className="h-3 w-3" />
-                    </Button>
-                    <span className={cn('w-8 text-center font-semibold', a.quantita === 0 && 'text-destructive')}>{a.quantita}</span>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-7 w-7"
-                      aria-label={`Aggiungi un pezzo di ${a.descrizione}`}
-                      disabled={rettifica.isPending}
-                      onClick={() => rettifica.mutate({ id: a.id, differenza: 1 })}
-                    >
-                      <Plus className="h-3 w-3" />
-                    </Button>
-                  </div>
+                  {quantita(a)}
                 </td>
                 <td className="px-2 py-1.5">
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    aria-label={`Prezzo di ${a.descrizione}`}
-                    defaultValue={a.prezzo_vendita ?? ''}
-                    className="h-8 w-28"
-                    onBlur={(e) => {
-                      const v = e.target.value === '' ? null : Number(e.target.value);
-                      if (v !== a.prezzo_vendita) aggiorna.mutate({ id: a.id, campi: { prezzo_vendita: v } });
-                    }}
-                  />
+                  {prezzo(a)}
                 </td>
                 {vedeCosti && (
                   <td className="px-2 py-1.5">
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      aria-label={`Prezzo di acquisto di ${a.descrizione}`}
-                      defaultValue={costi.data?.get(a.id) ?? ''}
-                      key={`${a.id}-${costi.data?.get(a.id) ?? ''}`}
-                      className="h-8 w-28"
-                      onBlur={(e) => {
-                        const v = e.target.value === '' ? null : Number(e.target.value);
-                        if (v !== (costi.data?.get(a.id) ?? null)) salvaCosto.mutate({ id: a.id, prezzo: v });
-                      }}
-                    />
+                    {costo(a)}
                   </td>
                 )}
                 <td className="px-3 py-1.5 text-right">
-                  <ConfirmDialog
-                    trigger={
-                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Togli ${a.descrizione} dall'elenco`}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    }
-                    title="Togliere l’articolo dall’elenco?"
-                    description={`“${a.descrizione}” non comparirà più tra la merce disponibile. Le vendite già fatte restano.`}
-                    confirmLabel="Togli"
-                    destructive
-                    onConfirm={() => aggiorna.mutateAsync({ id: a.id, campi: { attivo: false } }).catch(() => undefined)}
-                  />
+                  {togli(a)}
                 </td>
               </tr>
             ))}
