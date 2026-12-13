@@ -17,6 +17,7 @@ import { ETICHETTA_ORIGINE } from './venditaBozza';
 import { ETICHETTA_METODO, dataBreve, useVendita, type Acconto, type RigaVendita } from '@/nuovo/vendite';
 import { SedeBadge, StatoBadge } from './VenditePage';
 import { idSaldo } from '@/nuovo/riepiloghi';
+import { AggiungiRiga, CorreggiAcconto, CorreggiRiga, CorreggiVendita } from './CorrezioniAdmin';
 
 const COLORE_ORIGINE = {
   magazzino: 'border-emerald-300 bg-emerald-50 text-emerald-800',
@@ -142,6 +143,7 @@ export function VenditaDettaglioPage() {
   const acconti = q.data!.acconti;
   const chiusa = v.stato === 'annullata' || v.stato === 'chiusa';
   const saldoId = idSaldo(v.totale, acconti);
+  const correzioni = livello === 3 && v.stato !== 'annullata';
   const puoLogistica = livello >= 2 && !chiusa;
 
   return (
@@ -213,6 +215,7 @@ export function VenditaDettaglioPage() {
               <th className="px-3 py-2 text-center">Q.tà</th>
               <th className="px-3 py-2 text-right">Prezzo</th>
               <th className="px-3 py-2">Logistica</th>
+              {correzioni && <th className="px-3 py-2" />}
             </tr>
           </thead>
           <tbody>
@@ -238,10 +241,16 @@ export function VenditaDettaglioPage() {
                       onCambia={(val) => logistica.mutate({ riga: r, campi: { consegnato: val } })} />
                   </div>
                 </td>
+                {correzioni && <td className="px-2 py-1.5"><CorreggiRiga riga={r} venditaId={v.id} /></td>}
               </tr>
             ))}
           </tbody>
         </table>
+        {correzioni && (
+          <div className="border-t p-3">
+            <AggiungiRiga venditaId={v.id} prossimaPosizione={righe.reduce((m, r) => Math.max(m, r.posizione), 0) + 1} />
+          </div>
+        )}
       </Card>
 
       <Card className="p-4">
@@ -258,7 +267,9 @@ export function VenditaDettaglioPage() {
                 </span>
               </div>
               {livello === 3 && (
-                a.stato === 'da_incassare' ? (
+                <div className="flex items-center gap-1">
+                {correzioni && <CorreggiAcconto acconto={a} venditaId={v.id} />}
+                {a.stato === 'da_incassare' ? (
                   <ConfirmDialog
                     trigger={<Button size="sm"><CheckCircle2 className="mr-1.5 h-4 w-4" /> Conferma incasso</Button>}
                     title={`Confermi di aver ricevuto ${euro(a.importo)}?`}
@@ -275,7 +286,8 @@ export function VenditaDettaglioPage() {
                     destructive
                     onConfirm={() => confermaAcconto.mutateAsync({ acconto: a, incassato: false }).catch(() => undefined)}
                   />
-                )
+                )}
+                </div>
               )}
             </li>
           ))}
@@ -319,6 +331,7 @@ export function VenditaDettaglioPage() {
       {livello === 3 && (
         <Card className="flex flex-wrap items-center gap-2 p-4">
           <span className="mr-2 text-sm font-semibold">Amministrazione:</span>
+          {correzioni && <CorreggiVendita vendita={v} />}
           {v.stato === 'annullata' ? (
             <ConfirmDialog
               trigger={<Button variant="outline" size="sm">Riattiva vendita</Button>}
