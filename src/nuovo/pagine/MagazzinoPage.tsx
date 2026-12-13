@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { cn } from '@/lib/utils';
 import { db } from '@/nuovo/supabase';
+import { SceltaAzienda } from '@/nuovo/SceltaAzienda';
 import { useSessione } from '@/nuovo/auth/Sessione';
 import {
   SELECT_CLASSE,
@@ -152,10 +153,7 @@ export function MagazzinoPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="art-azienda">Azienda</Label>
-            <select id="art-azienda" className={SELECT_CLASSE} value={nuovo.azienda_id} onChange={(e) => setNuovo({ ...nuovo, azienda_id: e.target.value })}>
-              <option value="">Scegli…</option>
-              {aziende.data?.filter((a) => a.attivo).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-            </select>
+            <SceltaAzienda id="art-azienda" valore={nuovo.azienda_id} onChange={(id) => setNuovo((n) => ({ ...n, azienda_id: id }))} />
           </div>
           {ubicazione === 'expo' ? (
             <div className="space-y-1.5">
