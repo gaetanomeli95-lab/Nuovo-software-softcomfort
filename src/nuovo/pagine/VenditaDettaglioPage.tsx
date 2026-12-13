@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, CalendarClock, CheckCircle2, CircleDollarSign, Loader2, Truck } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CheckCircle2, CircleDollarSign, Loader2, Printer, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -154,7 +154,15 @@ export function VenditaDettaglioPage() {
       <PageHeader
         title={`Vendita ${v.numero}`}
         description={`${dataBreve(v.data)} · venduta da ${v.venditore_nome ?? '—'}`}
-        actions={<><SedeBadge nome={v.sede_nome} /><StatoBadge stato={v.stato} /></>}
+        actions={
+          <>
+            <SedeBadge nome={v.sede_nome} />
+            <StatoBadge stato={v.stato} />
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/vendite/${v.id}/stampa`}><Printer className="mr-1.5 h-4 w-4" /> Stampa</Link>
+            </Button>
+          </>
+        }
       />
 
       <div className="grid gap-4 lg:grid-cols-3">

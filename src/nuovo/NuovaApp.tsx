@@ -23,6 +23,7 @@ import { VenditaDettaglioPage } from '@/nuovo/pagine/VenditaDettaglioPage';
 import { LogisticaPage } from '@/nuovo/pagine/LogisticaPage';
 import { AccontiDaConfermarePage } from '@/nuovo/pagine/AccontiDaConfermarePage';
 import { RiepiloghiPage } from '@/nuovo/pagine/RiepiloghiPage';
+import { StampaVenditaPage } from '@/nuovo/pagine/StampaVenditaPage';
 import { SEZIONI_MENU, livelloMinimoPer } from '@/nuovo/livelli';
 
 const queryClient = new QueryClient({
@@ -59,6 +60,7 @@ function Instradamento() {
 
   return (
     <Routes>
+      <Route path="vendite/:id/stampa" element={<StampaVenditaPage />} />
       <Route element={<NuovoLayout />}>
         <Route index element={<InizioPage />} />
         {voci.map((voce) => (
