@@ -7,7 +7,10 @@ import {
 } from '@/components/ui/dialog';
 
 interface ConfirmDialogProps {
-  trigger: ReactNode;
+  /** Elemento che apre il dialog. Facoltativo se l'apertura è controllata con `open`. */
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: string;
   confirmLabel?: string;
@@ -18,8 +21,14 @@ interface ConfirmDialogProps {
 /** Dialog di conferma generico per azioni distruttive o irreversibili. */
 export function ConfirmDialog({
   trigger, title, description, confirmLabel = 'Conferma', destructive, onConfirm,
+  open: openControllato, onOpenChange,
 }: ConfirmDialogProps) {
-  const [open, setOpen] = useState(false);
+  const [openInterno, setOpenInterno] = useState(false);
+  const open = openControllato ?? openInterno;
+  const setOpen = (v: boolean) => {
+    if (openControllato === undefined) setOpenInterno(v);
+    onOpenChange?.(v);
+  };
   const [busy, setBusy] = useState(false);
 
   const handle = async () => {
@@ -34,7 +43,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

@@ -1,0 +1,248 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { AlertTriangle, ArrowLeft, Loader2, UserPlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/common/PageHeader';
+import { cn } from '@/lib/utils';
+import { db } from '@/nuovo/supabase';
+import { SELECT_CLASSE, euro, messaggioErrore } from '@/nuovo/dati';
+import { dataBreve, useVendite } from '@/nuovo/vendite';
+import { CAMPI_CLIENTE, cercaClientiSimili, type Cliente } from '@/nuovo/clienti';
+import { SedeBadge, StatoBadge } from './VenditePage';
+
+function useClienti() {
+  return useQuery({
+    queryKey: ['clienti'],
+    queryFn: async () => {
+      const { data, error } = await db().from('clienti').select(CAMPI_CLIENTE).order('nome').limit(2000);
+      if (error) throw error;
+      return (data ?? []) as Cliente[];
+    },
+  });
+}
+
+const VUOTO = { nome: '', telefono: '', email: '', indirizzo: '', citta: '', cap: '', piano: '', note: '' };
+
+/** Form anagrafica (nuovo o modifica) con avviso se esiste già un cliente simile. */
+function FormCliente({ iniziale, onSalvato, annulla }: { iniziale?: Cliente; onSalvato: (id: string) => void; annulla?: () => void }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState(() => (iniziale ? {
+    nome: iniziale.nome, telefono: iniziale.telefono ?? '', email: iniziale.email ?? '', indirizzo: iniziale.indirizzo ?? '',
+    citta: iniziale.citta ?? '', cap: iniziale.cap ?? '', piano: iniziale.piano ?? '', note: iniziale.note ?? '',
+  } : VUOTO));
+  const [ascensore, setAscensore] = useState(iniziale?.ascensore == null ? '' : iniziale.ascensore ? 'si' : 'no');
+  const [simili, setSimili] = useState<Cliente[] | null>(null);
+
+  const salva = useMutation({
+    mutationFn: async () => {
+      const dati = {
+        nome: f.nome.trim(), telefono: f.telefono.trim() || null, email: f.email.trim() || null,
+        indirizzo: f.indirizzo.trim() || null, citta: f.citta.trim() || null, cap: f.cap.trim() || null,
+        piano: f.piano.trim() || null, note: f.note.trim() || null, ascensore: ascensore === '' ? null : ascensore === 'si',
+      };
+      if (iniziale) {
+        const { error } = await db().from('clienti').update(dati).eq('id', iniziale.id);
+        if (error) throw error;
+        return iniziale.id;
+      }
+      const { data, error } = await db().from('clienti').insert(dati).select('id').single();
+      if (error) throw error;
+      return data.id as string;
+    },
+    onSuccess: (id) => {
+      void qc.invalidateQueries({ queryKey: ['clienti'] });
+      void qc.invalidateQueries({ queryKey: ['vendite'] });
+      toast.success(iniziale ? 'Anagrafica aggiornata' : 'Cliente salvato');
+      onSalvato(id);
+    },
+    onError: (e) => toast.error(messaggioErrore(e)),
+  });
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!f.nome.trim()) return toast.error('Scrivi nome e cognome');
+    if (!iniziale && simili === null) {
+      try {
+        const trovati = await cercaClientiSimili(f.nome, f.telefono);
+        if (trovati.length) {
+          setSimili(trovati);
+          return;
+        }
+      } catch {
+        /* se la verifica non riesce si salva comunque */
+      }
+    }
+    salva.mutate();
+  }
+
+  const campo = (k: keyof typeof VUOTO, label: string, extra?: string) => (
+    <div className={cn('space-y-1.5', extra)}>
+      <Label htmlFor={`cl-${k}`}>{label}</Label>
+      <Input id={`cl-${k}`} value={f[k]} onChange={(e) => { setF({ ...f, [k]: e.target.value }); setSimili(null); }} />
+    </div>
+  );
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-4" noValidate>
+      {campo('nome', 'Nome e cognome', 'sm:col-span-2')}
+      {campo('telefono', 'Telefono')}
+      {campo('email', 'Email')}
+      {campo('indirizzo', 'Indirizzo', 'sm:col-span-2')}
+      {campo('citta', 'Città')}
+      {campo('cap', 'CAP')}
+      {campo('piano', 'Piano')}
+      <div className="space-y-1.5">
+        <Label htmlFor="cl-ascensore">Ascensore</Label>
+        <select id="cl-ascensore" className={SELECT_CLASSE} value={ascensore} onChange={(e) => setAscensore(e.target.value)}>
+          <option value="">—</option><option value="si">Sì</option><option value="no">No</option>
+        </select>
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor="cl-note">Note</Label>
+        <Textarea id="cl-note" rows={1} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      </div>
+
+      {simili && simili.length > 0 && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-4">
+          <p className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" /> Esiste già un cliente simile. È la stessa persona?</p>
+          <ul className="space-y-1">
+            {simili.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2">
+                <b>{c.nome}</b> <span>{[c.telefono, c.citta].filter(Boolean).join(' · ')}</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => onSalvato(c.id)}>Sì, usa questo</Button>
+              </li>
+            ))}
+          </ul>
+          <Button type="button" size="sm" variant="ghost" onClick={() => salva.mutate()}>No, è un cliente diverso: crealo comunque</Button>
+        </div>
+      )}
+
+      <div className="flex gap-2 sm:col-span-4">
+        <Button type="submit" disabled={salva.isPending}>{salva.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{iniziale ? 'Salva modifiche' : 'Salva cliente'}</Button>
+        {annulla && <Button type="button" variant="ghost" onClick={annulla}>Annulla</Button>}
+      </div>
+    </form>
+  );
+}
+
+export function ClientiPage() {
+  const clienti = useClienti();
+  const vendite = useVendite();
+  const navigate = useNavigate();
+  const [testo, setTesto] = useState('');
+  const [nuovo, setNuovo] = useState(false);
+
+  const saldi = useMemo(() => {
+    const m = new Map<string, { vendite: number; residuo: number }>();
+    for (const v of vendite.data ?? []) {
+      if (v.stato === 'annullata') continue;
+      const x = m.get(v.cliente_id) ?? { vendite: 0, residuo: 0 };
+      x.vendite += 1;
+      x.residuo += Number(v.residuo);
+      m.set(v.cliente_id, x);
+    }
+    return m;
+  }, [vendite.data]);
+
+  const t = testo.trim().toLowerCase();
+  const cifre = t.replace(/\D/g, '');
+  const elenco = (clienti.data ?? []).filter((c) =>
+    !t || c.nome.toLowerCase().includes(t) || (c.citta ?? '').toLowerCase().includes(t) || (cifre.length >= 3 && (c.telefono ?? '').replace(/\D/g, '').includes(cifre)));
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Clienti" description="Anagrafica di tutte le sedi. Prima di crearne uno nuovo, cercalo: il programma avvisa se esiste già." actions={!nuovo && <Button onClick={() => setNuovo(true)}><UserPlus className="mr-2 h-4 w-4" /> Nuovo cliente</Button>} />
+      {nuovo && (
+        <Card className="p-4">
+          <h2 className="mb-3 font-semibold">Nuovo cliente</h2>
+          <FormCliente onSalvato={(id) => navigate(`/clienti/${id}`)} annulla={() => setNuovo(false)} />
+        </Card>
+      )}
+      <Card className="overflow-x-auto">
+        <div className="border-b p-3">
+          <Input placeholder="Cerca per nome, telefono o città…" value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Cerca cliente" className="max-w-sm" />
+        </div>
+        <table className="w-full text-sm">
+          <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Telefono</th><th className="px-3 py-2">Città</th><th className="px-3 py-2 text-center">Vendite</th><th className="px-3 py-2 text-right">Da saldare</th></tr>
+          </thead>
+          <tbody>
+            {elenco.map((c) => {
+              const s = saldi.get(c.id);
+              return (
+                <tr key={c.id} className="border-b hover:bg-muted/40">
+                  <td className="px-3 py-2 font-medium"><Link to={`/clienti/${c.id}`} className="underline-offset-2 hover:underline">{c.nome}</Link></td>
+                  <td className="px-3 py-2">{c.telefono}</td>
+                  <td className="px-3 py-2">{c.citta}</td>
+                  <td className="px-3 py-2 text-center">{s?.vendite ?? 0}</td>
+                  <td className={cn('px-3 py-2 text-right font-semibold', (s?.residuo ?? 0) > 0 ? 'text-red-700' : 'text-muted-foreground')}>{euro(s?.residuo ?? 0)}</td>
+                </tr>
+              );
+            })}
+            {clienti.data && elenco.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Nessun cliente trovato.</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+export function ClienteDettaglioPage() {
+  const { id } = useParams();
+  const clienti = useClienti();
+  const vendite = useVendite();
+  const [modifica, setModifica] = useState(false);
+  const c = clienti.data?.find((x) => x.id === id);
+  if (clienti.isLoading) return <p className="text-muted-foreground">Caricamento…</p>;
+  if (!c) return <p>Cliente non trovato. <Link to="/clienti" className="underline">Torna ai clienti</Link></p>;
+  const sue = (vendite.data ?? []).filter((v) => v.cliente_id === c.id);
+  const residuo = sue.filter((v) => v.stato !== 'annullata').reduce((t, v) => t + Number(v.residuo), 0);
+
+  return (
+    <div className="space-y-5">
+      <Link to="/clienti" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Clienti</Link>
+      <PageHeader title={c.nome} description={[c.telefono, c.email, [c.indirizzo, c.citta].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'Nessun recapito'}
+        actions={<Button asChild><Link to="/vendite/nuova">Nuova vendita</Link></Button>} />
+      <Card className="p-4">
+        {modifica ? (
+          <FormCliente iniziale={c} onSalvato={() => setModifica(false)} annulla={() => setModifica(false)} />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div>
+              <p>Piano {c.piano || '—'} · Ascensore {c.ascensore == null ? '—' : c.ascensore ? 'sì' : 'no'}</p>
+              {c.note && <p className="mt-1 rounded bg-muted px-2 py-1">{c.note}</p>}
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setModifica(true)}>Modifica anagrafica</Button>
+          </div>
+        )}
+      </Card>
+      <Card className="overflow-x-auto">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <h2 className="font-semibold">Vendite</h2>
+          <span className={cn('text-sm font-semibold', residuo > 0 ? 'text-red-700' : 'text-emerald-700')}>Da saldare in totale: {euro(residuo)}</span>
+        </div>
+        <table className="w-full text-sm">
+          <tbody>
+            {sue.map((v) => (
+              <tr key={v.id} className="border-b">
+                <td className="px-3 py-2 font-mono font-semibold"><Link to={`/vendite/${v.id}`} className="underline-offset-2 hover:underline">{v.numero}</Link></td>
+                <td className="px-3 py-2">{dataBreve(v.data)}</td>
+                <td className="px-3 py-2"><SedeBadge nome={v.sede_nome} /></td>
+                <td className="px-3 py-2"><StatoBadge stato={v.stato} /></td>
+                <td className="px-3 py-2 text-right">{euro(v.totale)}</td>
+                <td className={cn('px-3 py-2 text-right font-semibold', v.residuo > 0 && v.stato !== 'annullata' ? 'text-red-700' : 'text-emerald-700')}>{euro(v.residuo)}</td>
+              </tr>
+            ))}
+            {sue.length === 0 && <tr><td className="px-3 py-4 text-muted-foreground">Nessuna vendita.</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}

@@ -1,12 +1,92 @@
 # Stato del progetto — da dove ripartire
 
-Ultimo aggiornamento: **27 novembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
+Ultimo aggiornamento: **12 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
 
 ## In due righe
 
-Il gestionale web è completo nei moduli principali, aggiornato e senza vulnerabilità note nelle librerie di
-produzione. Gira in **modalità demo** (anteprima Vercel) e non è ancora collegato e collaudato con il backend reale.
-Il prossimo lavoro importante è adattarlo all'uso **multi-sede con un solo PC amministratore** (vedi sotto).
+**Nuova direzione (12/12/2026):** il gestionale avrà un **backend proprio su Supabase**, con **3 livelli di accesso**
+(vedi CLAUDE.md). Il vecchio gestionale era solo un riferimento: niente collegamento e niente dati da trasferire,
+si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
+collegamento delle schermate.
+
+## Stato al 13/12/2026 — pronto per l'uso nelle sedi
+
+Il gestionale nuovo (cartella `src/nuovo`, backend Supabase `vlvmwlwzxnnizwhscvfn`) è completo per il lavoro
+quotidiano sui 3 livelli. Pagine: Inizio, Nuova vendita (Magazzino / Da ordinare / Expo, azienda, autoscala,
+allegati, avviso clienti doppi), Vendite, scheda vendita (acconti/saldo, logistica, correzioni del livello 3,
+allegati, stampa), Clienti, Ordini e consegne, Magazzino ed expo, Aziende, Acconti da confermare, Riepiloghi
+(CSV), Registro modifiche, Utenti e sedi (account, password provvisorie, Telegram).
+Stampa: **riusa il modello scelto** (`FamiliarSalesDocument` "Documento vendita" e `LegacyDeliveryNote` "Bolla")
+tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sostituire con un altro layout.
+
+**Da fare / aperto**
+- Telegram: Gaetano crea il bot con @BotFather e mette il token nei segreti Edge Functions (`TELEGRAM_BOT_TOKEN`);
+  poi Ester collega il suo Telegram da Utenti e sedi. Il pianificatore (pg_cron, ogni minuto) è già attivo.
+- Supabase a pagamento prima di gennaio (backup giornalieri), verifica in due passaggi per i livello 3,
+  repository GitHub privato.
+- Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
+- Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
+
+## Sessione 12/12/2026 (branch `feat/backend-supabase-livelli`)
+
+- `supabase/migrations/`: schema completo (sedi, profili con livello, clienti, aziende (cataloghi), articoli magazzino/expo,
+  costi solo livello 3, vendite, righe, acconti rosso/verde, registro modifiche, notifiche interne, coda Telegram),
+  regole RLS per livello e funzioni: `crea_vendita`, `registra_acconto`, `conferma_acconto` (solo 3),
+  `aggiorna_logistica_riga` e `pianifica_consegna` (2+).
+- Magazzino: la merce si scala al salvataggio con blocco di riga → due sedi non vendono lo stesso pezzo (provato con
+  due collegamenti in contemporanea). La consegna non tocca la giacenza; l'annullamento la restituisce.
+- Stato vendita calcolato dalle righe (da ordinare → ordinato → pronta → consegnata); chiusa/annullata le decide il
+  livello 3.
+- Telegram: le azioni di livello 1 e 2 finiscono in `private.coda_telegram`; le azioni di Ester no.
+- `supabase/tests/regole_livelli.test.sql` (+ `esegui.sh`, job CI `database`): tutte verdi.
+
+## Prossimi passi
+
+1. **Progetto Supabase: FATTO (12/12).** Organizzazione "softcomfort gestionale" (account dedicato), progetto
+   `vlvmwlwzxnnizwhscvfn`, regione eu-west-1 (Irlanda). Migrazioni 0000–0300 applicate; advisor di sicurezza: restano
+   solo avvisi voluti (funzioni RPC con controllo di livello interno, tabelle `private` senza accesso).
+   Da fare: **disattivare le iscrizioni libere** (Authentication → Sign In / Providers), creare sedi e account
+   (password provvisoria, cambio al primo accesso), verifica in due passaggi sugli account livello 3.
+2. **Schermate (in corso).** Fatto: `src/nuovo/` (si attiva solo con `VITE_SUPABASE_URL` e
+   `VITE_SUPABASE_PUBLISHABLE_KEY`, altrimenti resta la demo), accesso con **nome utente** (email interna
+   `@utenti.softcomfort.invalid`, nessuna casella condivisa) o email vera per il livello 3, cambio password
+   obbligatorio al primo accesso, uscita dopo 30 minuti di inattività, menu per livello, pagina **Utenti e sedi**
+   (edge function `gestisci-utenti`: crea account / nuova password provvisoria; l'ultimo admin non si può
+   disattivare). Variabili Supabase impostate su Vercel solo per l'anteprima del branch.
+   Da fare: Nuova vendita (Magazzino / Da ordinare / Expo, azienda, acconto), Vendite + saldo, Clienti,
+   Logistica (incl. "venduto, da consegnare"), Magazzino/Aziende, Acconti da confermare, Registro, Riepiloghi.
+   **Verificato in reale (12/12):** Gaetano entra come livello 3 (email vera); creato dalla pagina l'account
+   livello 1 di Virginia Saccone (sede Bagheria), che è entrata col solo nome utente e ha cambiato la password.
+   Lezione: i progetti Supabase recenti **non danno GRANT automatici** sulle tabelle nuove → migrazione 0600 e
+   stub di prova allineato. Ogni tabella nuova va aggiunta ai GRANT espliciti.
+   **Fatte dopo:** Aziende, Magazzino/Expo (rettifica +1/−1 atomica via `rettifica_giacenza`, migrazione 0700),
+   **Nuova vendita** (cliente cerca/crea, Magazzino/Da ordinare/Expo, azienda anche nuova al volo, acconto rosso,
+   conferma prima del salvataggio). Da provare in reale sull'anteprima (da qui la rete verso Supabase è bloccata).
+   **Fatte poi (12/12 pomeriggio):** Vendite (filtri sede/stato/da saldare), scheda vendita con azioni per livello,
+   Ordini e consegne di Tiziana (Da ordinare per azienda / In arrivo / Da consegnare), Acconti da confermare (livello 3),
+   avvisi in tempo reale per livello 2+. Corretti: pulsante Salva che bloccava senza spiegare (database vuoto), sede
+   della vendita per il livello 3. Restano: Clienti (con avviso doppioni), Registro modifiche, Riepiloghi, Telegram.
+   **13/12:** correzioni del livello 3 nella scheda vendita (pagamenti, articoli, dati vendita), stampa A4 del documento
+   di vendita, Riepiloghi con esportazione CSV ed etichetta SALDO. Mancano: Clienti (doppioni), Registro modifiche, Telegram,
+   dati aziendali sulla stampa (ragione sociale, P.IVA, indirizzo, telefono: da chiedere a Gaetano).
+   **Ordine concordato per le pagine:** 1) Aziende + Magazzino/Expo (livello 2), 2) Nuova vendita,
+   3) Vendite + scheda cliente con residuo, 4) Ordini e consegne di Tiziana con avvisi in tempo reale,
+   5) Acconti da confermare, Registro, Riepiloghi (livello 3), 6) Telegram.
+3. **Telegram:** bot per Ester + funzione del server che svuota `private.coda_telegram`. Il token del bot lo inserisce
+   Gaetano nelle impostazioni segrete di Supabase, mai nel codice.
+4. Decidere cosa tenere delle sezioni ereditate dal vecchio (assegni, provvigioni, fatture di acquisto): oggi non
+   sono nel nuovo database.
+
+- **Azienda obbligatoria** su ogni articolo venduto (tabella `aziende`, i cataloghi: ALP, Frappi…). Per magazzino/expo
+  si prende dall'articolo; il venditore può aggiungere un'azienda nuova al volo, i doppioni sono bloccati.
+- Deciso: il livello 1 vede le vendite di **tutte** le sedi; nelle schermate la sede va mostrata ben in evidenza.
+
+## Domande aperte
+
+- I prezzi di acquisto oggi li vede solo il livello 3: Tiziana, che fa gli ordini, deve vederli?
+- Quante sedi e quanti dipendenti per sede?
+
+## Storico precedente (frontend sul backend legacy, fino al 27/11/2026)
 
 ## Cosa è stato fatto (27/11/2026)
 
