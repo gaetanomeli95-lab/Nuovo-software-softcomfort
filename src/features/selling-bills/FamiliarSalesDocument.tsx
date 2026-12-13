@@ -8,7 +8,7 @@ import { getSellingItemView } from './sellingItemView';
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <div className="mb-1 inline-flex items-center gap-2 border-2 border-[#4a4a4a] bg-[#e5e5e5] px-2.5 py-1 text-[10px] font-extrabold tracking-[0.04em] text-[#1f1f1f]">
+    <div className="mb-1 inline-flex items-center gap-2 border-2 border-[#4a4a4a] bg-[#f3ece4] px-2.5 py-1 text-[12.5px] font-extrabold tracking-[0.04em] text-[#9f1018]">
       <span className="inline-block h-3.5 w-[4px] bg-[#9f1018]" />
       {children}
     </div>
@@ -27,8 +27,8 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
 
       <section className="mt-3 grid grid-cols-[1fr_126px] items-center gap-5">
         <div className="flex justify-end">
-          <div className="w-[112mm] border-2 border-[#404040] bg-white px-7 py-5 text-center text-[10px] leading-[1.55]">
-            <div className="mb-2 inline-block border-b-[3px] border-[#9f1018] pb-1 text-[10px] font-black uppercase tracking-[0.12em] text-[#1e1e1e]">
+          <div className="w-[112mm] border-2 border-[#404040] bg-white px-7 py-5 text-center text-[12.5px] leading-[1.55]">
+            <div className="mb-2 inline-block border-b-[3px] border-[#9f1018] pb-1 text-[12.5px] font-black uppercase tracking-[0.12em] text-[#1e1e1e]">
               Documento di vendita
             </div>
 
@@ -74,18 +74,18 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
               </div>
               <div className="pt-1">
                 <dt className="inline font-extrabold underline">A saldo: </dt>
-                <dd className="inline text-[11px] font-black underline">{formatCurrency(payment.balance)}</dd>
+                <dd className="inline text-[16px] font-black text-[#9f1018] underline">{formatCurrency(payment.balance)}</dd>
               </div>
             </dl>
 
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[7px] font-extrabold uppercase tracking-[0.06em]">
-              <span className="border border-[#666] bg-[#ededed] px-1.5 py-0.5 text-[#222]">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.06em]">
+              <span className="border border-[#666] bg-[#f7f2ec] px-1.5 py-0.5 text-[#222]">
                 Rif. {ref}
               </span>
-              <span className="border border-[#666] bg-[#ededed] px-1.5 py-0.5 text-[#222]">
+              <span className="border border-[#666] bg-[#f7f2ec] px-1.5 py-0.5 text-[#222]">
                 Pagamento: {payment.status}
               </span>
-              <span className="border border-[#666] bg-[#ededed] px-1.5 py-0.5 text-[#222]">
+              <span className="border border-[#666] bg-[#f7f2ec] px-1.5 py-0.5 text-[#222]">
                 Vendita: {bill.status}
               </span>
             </div>
@@ -100,17 +100,17 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
               className="h-[96px] w-[96px] object-contain"
             />
           </div>
-          <div className="mt-1 border-2 border-[#3f3f3f] bg-[#3f3f3f] px-2 py-1 text-center text-[8px] font-extrabold leading-tight text-white">
+          <div className="mt-1 border-2 border-[#3f3f3f] bg-[#3f3f3f] px-2 py-1 text-center text-[10px] font-extrabold leading-tight text-white">
             LASCIACI UNA<br />RECENSIONE
           </div>
         </div>
       </section>
 
       <section className="mt-3 flex items-stretch border-2 border-[#555]">
-        <div className="grid min-w-[58px] place-items-center border-r-2 border-[#555] bg-[#e5e5e5] px-2 py-2 text-[10px] font-extrabold">
+        <div className="grid min-w-[58px] place-items-center border-r-2 border-[#555] bg-[#f3ece4] px-2 py-2 text-[12.5px] font-extrabold">
           NOTE:
         </div>
-        <div className="min-h-[32px] flex-1 bg-white px-3 py-2 text-[9px] font-medium uppercase tracking-[0.01em]">
+        <div className="min-h-[32px] flex-1 bg-white px-3 py-2 text-[11px] font-medium uppercase tracking-[0.01em]">
           {commissionNotes.visibleNotes || '—'}
         </div>
       </section>
@@ -119,9 +119,9 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
         <SectionLabel>ARTICOLI</SectionLabel>
 
         <div className="border-[3px] border-[#3f3f3f]">
-          <table className="w-full border-collapse text-[9.5px]">
+          <table className="w-full border-collapse text-[12px]">
             <thead>
-              <tr className="border-b-2 border-[#555] bg-[#dfdfdf] text-left text-[#161616]">
+              <tr className="border-b-2 border-[#555] bg-[#f3ece4] text-left text-[#161616]">
                 <th className="px-3 py-2 font-extrabold">Articolo</th>
                 <th className="w-[9%] px-2 py-2 text-center font-extrabold">Q.tà</th>
                 <th className="w-[18%] px-3 py-2 text-right font-extrabold">Unitario</th>
@@ -163,9 +163,9 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
         <SectionLabel>PAGAMENTI</SectionLabel>
 
         <div className="border-[3px] border-[#3f3f3f]">
-          <table className="w-full border-collapse text-[9.5px]">
+          <table className="w-full border-collapse text-[12px]">
             <thead>
-              <tr className="border-b-2 border-[#555] bg-[#dfdfdf] text-[#161616]">
+              <tr className="border-b-2 border-[#555] bg-[#f3ece4] text-[#161616]">
                 <th className="w-[28%] px-4 py-2 text-left font-extrabold">Data</th>
                 <th className="w-[24%] px-4 py-2 text-left font-extrabold">Importo</th>
                 <th className="w-[26%] px-4 py-2 text-left font-extrabold">Metodo</th>
@@ -198,7 +198,7 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
       </section>
 
       <section className="mt-3 grid grid-cols-[1fr_82mm] gap-4">
-        <div className="border-2 border-[#555] bg-white px-3 py-2 text-[7px] font-medium leading-[1.45] text-[#252525]">
+        <div className="border-2 border-[#555] bg-white px-3 py-2 text-[9px] font-medium leading-[1.45] text-[#252525]">
           <p className="font-bold">
             Saldo da effettuare secondo gli accordi di vendita e le condizioni sottoscritte.
           </p>
@@ -209,18 +209,18 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
         </div>
 
         <div className="border-[3px] border-[#3f3f3f] border-l-[6px] border-l-[#9f1018] bg-white px-3 py-2">
-          <div className="flex justify-between gap-4 text-[9px]">
+          <div className="flex justify-between gap-4 text-[11px]">
             <span className="font-medium">Totale fornitura</span>
             <strong>{formatCurrency(bill.totalPrice)}</strong>
           </div>
-          <div className="mt-1 flex justify-between gap-4 text-[9px]">
+          <div className="mt-1 flex justify-between gap-4 text-[11px]">
             <span className="font-medium">Acconti incassati</span>
             <strong>{formatCurrency(payment.paidTotal)}</strong>
           </div>
           <div className="mt-2 border-t-2 border-[#777] pt-2">
             <div className="flex items-end justify-between gap-4">
-              <span className="text-[9px] font-black uppercase">A saldo</span>
-              <strong className="text-[17px] font-black leading-none text-[#9f1018]">
+              <span className="text-[11px] font-black uppercase">A saldo</span>
+              <strong className="text-[21px] font-black leading-none text-[#9f1018]">
                 {formatCurrency(payment.balance)}
               </strong>
             </div>
@@ -228,12 +228,12 @@ export function FamiliarSalesDocument({ bill, riferimento }: { bill: SellingBill
         </div>
       </section>
 
-      <section className="mt-7 flex items-end justify-between text-[10px]">
+      <section className="mt-7 flex items-end justify-between text-[12.5px]">
         <div className="flex items-end gap-2">
           <span className="font-bold">Firma cliente:</span>
           <span className="inline-block w-[180px] border-b-2 border-[#555]" />
         </div>
-        <p className="text-[7px] font-bold uppercase tracking-[0.1em] text-[#3f3f3f]">
+        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#3f3f3f]">
           Soft Comfort · Palermo &amp; Bagheria
         </p>
       </section>

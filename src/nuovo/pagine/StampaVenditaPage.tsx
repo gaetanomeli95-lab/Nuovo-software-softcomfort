@@ -18,10 +18,14 @@ const STILE_STAMPA = `
     .print-toolbar { display: none !important; }
     .print-sheet { zoom: 0.93; width: auto !important; min-height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; color: #111 !important; }
     tr { break-inside: avoid; }
-    .print-brand-logo-wrap { min-height: 31mm; align-items: center; }
-    .print-brand-logo { width: 158mm !important; max-width: 158mm !important; height: 34mm !important; filter: grayscale(1) contrast(2.25) !important; opacity: 1 !important; }
-    .print-brand-rule { height: 2px !important; background: #111 !important; }
-    .print-brand-company { border-color: #111 !important; color: #111 !important; font-size: 9.5px !important; font-weight: 700 !important; }
+    .print-sheet td, .print-sheet th { padding-top: 5px !important; padding-bottom: 5px !important; }
+    .print-sheet td[class*='h-['] { height: 22px !important; }
+    .print-sheet > section:last-of-type { margin-top: 12px !important; }
+    .print-sheet > section:first-of-type > div > div { padding-top: 12px !important; padding-bottom: 12px !important; }
+    .print-brand-logo-wrap { min-height: 25mm; align-items: center; }
+    .print-brand-logo { width: 158mm !important; max-width: 158mm !important; height: 25mm !important; filter: none !important; opacity: 1 !important; }
+    .print-brand-rule { height: 3px !important; background: #9f1018 !important; }
+    .print-brand-company { border-color: #303030 !important; color: #111 !important; font-size: 12px !important; font-weight: 700 !important; }
     .print-sheet table, .print-sheet section, .print-sheet header { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
 `;
