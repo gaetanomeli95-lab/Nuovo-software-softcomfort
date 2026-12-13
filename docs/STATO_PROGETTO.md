@@ -27,6 +27,12 @@ tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sost
 - Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
 - Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
 
+## Dati di prova cancellati (13/12/2026, 19:00)
+
+Su richiesta del titolare: cancellati vendite, righe, acconti, clienti, aziende, articoli, notifiche, registro
+modifiche, coda Telegram e contatori (la numerazione riparte da 0001). Restano i 4 account, le 2 sedi e il
+collegamento Telegram di Ester. Le aziende eliminando i livelli 2/3 ora possono cancellarle se non usate.
+
 ## Sicurezza (13/12/2026 sera)
 
 - **Verifica in due passaggi obbligatoria per il livello 3** (codice TOTP dal telefono). Il database tratta un
