@@ -68,7 +68,6 @@ end;
 $$;
 revoke execute on function private.profili_avviso_sicurezza() from public, anon, authenticated;
 
-drop trigger if exists profili_avviso_sicurezza on public.profili;
 create trigger profili_avviso_sicurezza
   after insert or update of attivo, livello on public.profili
   for each row execute function private.profili_avviso_sicurezza();
