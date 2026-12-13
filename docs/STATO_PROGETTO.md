@@ -27,6 +27,16 @@ tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sost
 - Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
 - Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
 
+## Correzioni del 13/12/2026 (PR #45, in produzione)
+
+- Livelli 2 e 3 possono eliminare un cliente dalla rubrica, solo se non ha vendite
+  (regola nel database: migrazione `20261213120000_eliminazione_clienti.sql`, con prova).
+- Nuova vendita: dopo ogni articolo c'è un grande pulsante tratteggiato "Aggiungi articolo n. X".
+- "Riepiloghi" visibile anche al livello 2 (Tiziana).
+- Stampa (Documento di vendita e Bolla): stesso modello di prima, ma intestazione su una riga, dati cliente e
+  totali in un rettangolo largo con QR, testo circa +40%. Fino a 10 articoli stanno in un foglio solo.
+  Parti comuni in `src/features/selling-bills/stampaParti.tsx`.
+
 ## Sessione 12/12/2026 (branch `feat/backend-supabase-livelli`)
 
 - `supabase/migrations/`: schema completo (sedi, profili con livello, clienti, aziende (cataloghi), articoli magazzino/expo,
