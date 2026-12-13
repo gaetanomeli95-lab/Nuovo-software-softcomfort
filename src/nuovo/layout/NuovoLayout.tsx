@@ -7,6 +7,7 @@ import { useSessione } from '@/nuovo/auth/Sessione';
 import { useUscitaAutomatica } from '@/nuovo/auth/useUscitaAutomatica';
 import { useAvvisiTempoReale } from '@/nuovo/auth/useAvvisiTempoReale';
 import { NOME_LIVELLO, sezioniPerLivello } from '@/nuovo/livelli';
+import { BarraTelefono } from './BarraTelefono';
 
 const MINUTI_INATTIVITA = 30;
 
@@ -21,7 +22,7 @@ export function NuovoLayout() {
   const voci = sezioni.flatMap((s) => s.voci);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="flex h-[100dvh] overflow-hidden bg-background text-foreground">
       <aside className="softcomfort-shell hidden h-full w-64 shrink-0 flex-col border-r border-black/20 text-[#f8f4ee] lg:flex">
         <div className="px-4 pb-3 pt-4">
           <SoftComfortBrand className="text-[#f8f4ee]" imageClassName="h-11 w-11 rounded-[14px]" />
@@ -81,26 +82,15 @@ export function NuovoLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Menu compatto per telefono e tablet */}
-        <header className="softcomfort-shell flex shrink-0 items-center gap-2 overflow-x-auto px-3 py-2 text-[#f8f4ee] lg:hidden scrollbar-thin">
-          {voci.map((voce) => (
-            <NavLink
-              key={voce.to}
-              to={voce.to}
-              end={voce.to === '/' || voce.to === '/vendite'}
-              className={({ isActive }) =>
-                cn(
-                  'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs',
-                  isActive ? 'bg-white/10 font-semibold text-white' : 'text-[#c8bfba]',
-                )
-              }
-            >
-              <voce.icona className="h-3.5 w-3.5" /> {voce.label}
-            </NavLink>
-          ))}
-          <button type="button" onClick={() => void esci()} className="ml-auto shrink-0 rounded-lg px-2.5 py-1.5 text-xs text-[#c8bfba]">
-            Esci
-          </button>
+        {/* Telefono e tablet: barra in alto (rispetta la tacca dell'iPhone) */}
+        <header className="softcomfort-shell flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-[#f8f4ee] lg:hidden">
+          <img src="/softcomfort-logo.png" alt="" className="h-8 w-8 rounded-lg object-contain" />
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-sm font-semibold">{profilo.nome}</p>
+            <p className="truncate text-[11px] text-[#c8bfba]">
+              Livello {profilo.livello}{profilo.sedeNome ? ` · ${profilo.sedeNome}` : ''}
+            </p>
+          </div>
         </header>
         {!online && (
           <div role="status" className="flex items-center justify-center gap-2 border-b border-[#ead4a8] bg-[#fff8e9] px-4 py-2 text-xs font-bold text-[#7b5920]">
@@ -113,6 +103,7 @@ export function NuovoLayout() {
             <Outlet />
           </div>
         </main>
+        <BarraTelefono voci={voci} sezioni={sezioni} onEsci={() => void esci()} />
       </div>
     </div>
   );

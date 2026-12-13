@@ -1,3 +1,4 @@
+import type { DatiDDT } from '@/features/selling-bills/DocumentoTrasporto';
 import type { Deposit, SellingBill, SellingBillItem, SellingBillStatus } from '@/types/domain';
 import { ETICHETTA_METODO, type Acconto, type RigaVendita, type StatoVendita, type VenditaRiepilogo } from '@/nuovo/vendite';
 
@@ -66,5 +67,32 @@ export function venditaPerStampa(v: VenditaRiepilogo, righe: RigaVendita[], acco
     notes: v.note ?? '',
     deposits,
     provision: null,
+  };
+}
+
+/** Dati per il Documento di trasporto: nessun prezzo, solo cosa si consegna e dove. */
+export function ddtPerStampa(v: VenditaRiepilogo, righe: RigaVendita[]): DatiDDT {
+  return {
+    numero: v.numero,
+    data: v.data,
+    sedePartenza: v.sede_nome,
+    cliente: v.cliente_nome,
+    telefono: v.cliente_telefono ?? '',
+    indirizzo: v.indirizzo_consegna ?? '',
+    citta: v.citta_consegna ?? '',
+    piano: v.piano,
+    ascensore: v.ascensore,
+    autoscala: v.autoscala,
+    dataConsegna: v.data_consegna_prevista,
+    oraConsegna: v.ora_consegna,
+    trasportoMittente: Number(v.trasporto) > 0,
+    note: [v.note, v.note_logistica].filter((t) => t && t.trim()).join(' · '),
+    righe: righe.map((r) => ({
+      id: r.id,
+      codice: r.codice,
+      descrizione: r.descrizione,
+      azienda: r.aziende?.nome ?? '',
+      quantita: r.quantita,
+    })),
   };
 }

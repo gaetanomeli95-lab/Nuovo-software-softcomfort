@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getPaymentSummary } from '@/features/selling-bills/paymentStatus';
 import { getSellingItemView } from '@/features/selling-bills/sellingItemView';
-import { nomeRigaStampa, venditaPerStampa } from './stampaAdattatore';
+import { ddtPerStampa, nomeRigaStampa, venditaPerStampa } from './stampaAdattatore';
 import type { Acconto, RigaVendita, VenditaRiepilogo } from './vendite';
 
 const vendita = {
@@ -35,5 +35,18 @@ describe('stampa con il modello scelto', () => {
 
   it('una descrizione con il punto centrale non rompe la riga', () => {
     expect(nomeRigaStampa({ codice: null, descrizione: 'Divano · 3 posti', quantita: 1 })).toBe('Divano - 3 posti');
+  });
+});
+
+describe('documento di trasporto (DDT)', () => {
+  it('non contiene prezzi, totali o acconti: solo beni, quantità e destinazione', () => {
+    const d = ddtPerStampa(vendita, righe);
+    const testo = JSON.stringify(d);
+    expect(testo).not.toMatch(/2400|345|3170|2370|prezzo|totale|residuo/i);
+    expect(d.righe).toEqual([
+      { id: 'r1', codice: 'K-1', descrizione: 'Cucina ALP', azienda: 'ALP', quantita: 1 },
+      { id: 'r2', codice: null, descrizione: 'Sedia', azienda: 'Frappi', quantita: 2 },
+    ]);
+    expect(d).toMatchObject({ numero: '2027-0001', cliente: 'Rossi', indirizzo: 'Via Roma 1', sedePartenza: 'Bagheria', trasportoMittente: true });
   });
 });

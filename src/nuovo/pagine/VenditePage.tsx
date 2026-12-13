@@ -72,7 +72,32 @@ export function VenditePage() {
         </label>
       </Card>
 
-      <Card className="overflow-x-auto">
+      {/* Telefono: una scheda per vendita */}
+      <div className="space-y-2 sm:hidden">
+        {vendite.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Caricamento…</p>}
+        {elenco.map((v) => (
+          <Link key={v.id} to={`/vendite/${v.id}`} className={cn('block rounded-2xl border bg-card p-3.5 shadow-sm active:bg-muted/60', v.stato === 'annullata' && 'opacity-60')}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{v.cliente_nome}</p>
+                <p className="font-mono text-xs text-muted-foreground">{v.numero} · {dataBreve(v.data)}</p>
+              </div>
+              <div className="text-right">
+                <p className={cn('text-base font-bold', v.residuo > 0 && v.stato !== 'annullata' ? 'text-red-700' : 'text-emerald-700')}>{euro(v.residuo)}</p>
+                <p className="text-[11px] text-muted-foreground">da saldare su {euro(v.totale)}</p>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <SedeBadge nome={v.sede_nome} />
+              <StatoBadge stato={v.stato} />
+              {v.venditore_nome && <span className="text-xs text-muted-foreground">{v.venditore_nome}</span>}
+            </div>
+          </Link>
+        ))}
+        {vendite.data && elenco.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nessuna vendita.</p>}
+      </div>
+
+      <Card className="hidden overflow-x-auto sm:block">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>

@@ -172,7 +172,24 @@ export function ClientiPage() {
         <div className="border-b p-3">
           <Input placeholder="Cerca per nome, telefono o città…" value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Cerca cliente" className="max-w-sm" />
         </div>
-        <table className="w-full text-sm">
+        {/* Telefono: una riga a scheda per cliente */}
+        <ul className="divide-y sm:hidden">
+          {elenco.map((c) => {
+            const s = saldi.get(c.id);
+            return (
+              <li key={c.id} className="flex items-center gap-2 px-3 py-3">
+                <Link to={`/clienti/${c.id}`} className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{c.nome}</p>
+                  <p className="truncate text-xs text-muted-foreground">{[c.telefono, c.citta].filter(Boolean).join(' · ') || '—'} · {s?.vendite ?? 0} vendite</p>
+                </Link>
+                {(s?.residuo ?? 0) > 0 && <span className="shrink-0 text-sm font-bold text-red-700">{euro(s?.residuo ?? 0)}</span>}
+                {puoEliminare && <EliminaCliente cliente={c} numeroVendite={s?.vendite ?? 0} compatto />}
+              </li>
+            );
+          })}
+          {clienti.data && elenco.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nessun cliente trovato.</li>}
+        </ul>
+        <table className="hidden w-full text-sm sm:table">
           <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Telefono</th><th className="px-3 py-2">Città</th><th className="px-3 py-2 text-center">Vendite</th><th className="px-3 py-2 text-right">Da saldare</th>{puoEliminare && <th className="px-3 py-2" />}</tr>
           </thead>

@@ -27,6 +27,18 @@ tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sost
 - Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
 - Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
 
+## DDT, telefono e Telegram (13/12/2026 sera)
+
+- La "Bolla" è ora un vero **Documento di trasporto (DDT, D.P.R. 472/1996)** senza prezzi né acconti:
+  numero e data, mittente, destinatario, luogo di destinazione (piano, ascensore, autoscala), causale VENDITA,
+  trasporto a cura di, beni con quantità e casella "consegnato", colli/aspetto/inizio trasporto/incaricato da
+  compilare a mano, firme conducente e destinatario (`src/features/selling-bills/DocumentoTrasporto.tsx`).
+  **Manca la P.IVA di SoftComfort S.R.L.S.**: va messa in `src/config/company.ts` (`vatNumber`).
+- Telefono: barra in basso come un'app (Inizio, Nuova, Vendite, Clienti, Menu), spazi per tacca e barra
+  dell'iPhone, campi a 16px (niente zoom), elenchi a schede su Vendite, Clienti, Magazzino, Acconti.
+- Telegram attivo: bot configurato, Ester collegata. Gli avvisi ora partono subito al salvataggio
+  (migrazione `20261213130000_telegram_subito.sql`); il controllo ogni minuto resta come riserva.
+
 ## Correzioni del 13/12/2026 (PR #45, in produzione)
 
 - Livelli 2 e 3 possono eliminare un cliente dalla rubrica, solo se non ha vendite

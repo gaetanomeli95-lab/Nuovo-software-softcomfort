@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Info, Printer, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { LegacyDeliveryNote } from '@/features/selling-bills/LegacyDeliveryNote';
+import { DocumentoTrasporto } from '@/features/selling-bills/DocumentoTrasporto';
 import { FamiliarSalesDocument } from '@/features/selling-bills/FamiliarSalesDocument';
 import { useVendita } from '@/nuovo/vendite';
-import { venditaPerStampa } from '@/nuovo/stampaAdattatore';
+import { ddtPerStampa, venditaPerStampa } from '@/nuovo/stampaAdattatore';
 
 type TipoStampa = 'documento' | 'bolla';
 
@@ -31,7 +31,7 @@ export function StampaVenditaPage() {
   const v = q.data?.vendita;
 
   useEffect(() => {
-    if (v) document.title = `${tipo === 'bolla' ? 'Bolla' : 'Documento di vendita'} ${v.numero}`;
+    if (v) document.title = `${tipo === 'bolla' ? 'DDT' : 'Documento di vendita'} ${v.numero}`;
     return () => {
       document.title = 'Gestionale Soft Comfort';
     };
@@ -70,13 +70,13 @@ export function StampaVenditaPage() {
               <Link to={`/vendite/${id}/stampa?tipo=documento`}><FileText className="h-4 w-4" /> Documento vendita</Link>
             </Button>
             <Button variant={tipo === 'bolla' ? 'default' : 'outline'} asChild>
-              <Link to={`/vendite/${id}/stampa?tipo=bolla`}><Truck className="h-4 w-4" /> Bolla</Link>
+              <Link to={`/vendite/${id}/stampa?tipo=bolla`}><Truck className="h-4 w-4" /> DDT (bolla di consegna)</Link>
             </Button>
             <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Stampa / Salva PDF</Button>
           </div>
         </div>
       </div>
-      {tipo === 'bolla' ? <LegacyDeliveryNote bill={bill} riferimento={v.numero} /> : <FamiliarSalesDocument bill={bill} riferimento={v.numero} />}
+      {tipo === 'bolla' ? <DocumentoTrasporto d={ddtPerStampa(v, q.data!.righe)} /> : <FamiliarSalesDocument bill={bill} riferimento={v.numero} />}
     </div>
   );
 }
