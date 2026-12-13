@@ -85,3 +85,22 @@ describe('allegati', () => {
     expect(problemaFile(grande)).not.toBeNull();
   });
 });
+
+import { sembraLoStesso, soloCifreTelefono } from './clienti';
+import { descriviModifica } from './registro';
+describe('clienti doppioni', () => {
+  it('riconosce lo stesso cliente scritto in modo diverso', () => {
+    expect(sembraLoStesso({ nome: 'GAETANO MELI' }, { nome: 'gaetano  meli' })).toBe(true);
+    expect(sembraLoStesso({ nome: 'Meli Gaetano' }, { nome: 'Gaetano Meli' })).toBe(true);
+    expect(sembraLoStesso({ nome: 'Mario Rossi', telefono: '+39 345 049 4432' }, { nome: 'M. Rossi', telefono: '3450494432' })).toBe(true);
+    expect(sembraLoStesso({ nome: 'Mario Rossi' }, { nome: 'Maria Rossi' })).toBe(false);
+    expect(soloCifreTelefono('0039 345-049-4432')).toBe('3450494432');
+  });
+});
+describe('registro', () => {
+  it('descrive una correzione in modo leggibile', () => {
+    const testo = descriviModifica({ azione: 'update', prima: { importo: 400, updated_at: 'x' }, dopo: { importo: 300 } }).map((r) => r.replace(/\s/g, ' '));
+    expect(testo).toEqual(['Importo: 400,00 € → 300,00 €']);
+    expect(descriviModifica({ azione: 'update', prima: { stato: 'da_incassare' }, dopo: { stato: 'incassato' } })).toEqual(['Stato: Da incassare (rosso) → Incassato (verde)']);
+  });
+});

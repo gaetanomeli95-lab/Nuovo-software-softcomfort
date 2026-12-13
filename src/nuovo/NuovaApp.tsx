@@ -24,6 +24,8 @@ import { LogisticaPage } from '@/nuovo/pagine/LogisticaPage';
 import { AccontiDaConfermarePage } from '@/nuovo/pagine/AccontiDaConfermarePage';
 import { RiepiloghiPage } from '@/nuovo/pagine/RiepiloghiPage';
 import { StampaVenditaPage } from '@/nuovo/pagine/StampaVenditaPage';
+import { ClienteDettaglioPage, ClientiPage } from '@/nuovo/pagine/ClientiPage';
+import { RegistroPage } from '@/nuovo/pagine/RegistroPage';
 import { SEZIONI_MENU, livelloMinimoPer } from '@/nuovo/livelli';
 
 const queryClient = new QueryClient({
@@ -55,6 +57,8 @@ function Instradamento() {
     '/logistica': <LogisticaPage />,
     '/incassi': <AccontiDaConfermarePage />,
     '/riepiloghi': <RiepiloghiPage />,
+    '/clienti': <ClientiPage />,
+    '/registro': <RegistroPage />,
   };
   const voci = SEZIONI_MENU.flatMap((s) => s.voci).filter((v) => v.to !== '/');
 
@@ -75,6 +79,7 @@ function Instradamento() {
           />
         ))}
         <Route path="vendite/:id" element={<VenditaDettaglioPage />} />
+        <Route path="clienti/:id" element={<ClienteDettaglioPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

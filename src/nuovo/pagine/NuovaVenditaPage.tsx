@@ -15,6 +15,7 @@ import { db } from '@/nuovo/supabase';
 import { useSessione } from '@/nuovo/auth/Sessione';
 import { GraffettaSelezione } from '@/nuovo/allegati';
 import { caricaAllegati } from '@/nuovo/allegatiFile';
+import { cercaClientiSimili } from '@/nuovo/clienti';
 import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo, type Azienda } from '@/nuovo/dati';
 import {
   ETICHETTA_ORIGINE,
@@ -65,6 +66,7 @@ function SceltaCliente({ cliente, onScelto }: { cliente: Cliente | null; onScelt
   const [testo, setTesto] = useState('');
   const [creazione, setCreazione] = useState(false);
   const [nuovo, setNuovo] = useState({ nome: '', telefono: '', indirizzo: '', citta: '' });
+  const [simili, setSimili] = useState<Cliente[] | null>(null);
   const qc = useQueryClient();
 
   const ricerca = useQuery({
@@ -125,11 +127,11 @@ function SceltaCliente({ cliente, onScelto }: { cliente: Cliente | null; onScelt
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="cl-nome">Nome e cognome</Label>
-          <Input id="cl-nome" value={nuovo.nome} onChange={(e) => setNuovo({ ...nuovo, nome: e.target.value })} />
+          <Input id="cl-nome" value={nuovo.nome} onChange={(e) => { setNuovo({ ...nuovo, nome: e.target.value }); setSimili(null); }} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="cl-tel">Telefono</Label>
-          <Input id="cl-tel" inputMode="tel" value={nuovo.telefono} onChange={(e) => setNuovo({ ...nuovo, telefono: e.target.value })} />
+          <Input id="cl-tel" inputMode="tel" value={nuovo.telefono} onChange={(e) => { setNuovo({ ...nuovo, telefono: e.target.value }); setSimili(null); }} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="cl-citta">Città</Label>
@@ -140,7 +142,29 @@ function SceltaCliente({ cliente, onScelto }: { cliente: Cliente | null; onScelt
           <Input id="cl-ind" value={nuovo.indirizzo} onChange={(e) => setNuovo({ ...nuovo, indirizzo: e.target.value })} />
         </div>
         <div className="flex gap-2 sm:col-span-2">
-          <Button onClick={() => (nuovo.nome.trim() ? crea.mutate() : toast.error('Scrivi il nome del cliente'))} disabled={crea.isPending}>
+          {simili && simili.length > 0 && (
+            <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
+              <p className="font-semibold">Esiste già un cliente simile. È la stessa persona?</p>
+              {simili.map((c) => (
+                <div key={c.id} className="flex flex-wrap items-center gap-2">
+                  <b>{c.nome}</b> <span>{[c.telefono, c.citta].filter(Boolean).join(' · ')}</span>
+                  <Button size="sm" variant="outline" onClick={() => { onScelto(c); setCreazione(false); }}>Sì, usa questo</Button>
+                </div>
+              ))}
+              <Button size="sm" variant="ghost" onClick={() => crea.mutate()}>No, è un cliente diverso: crealo comunque</Button>
+            </div>
+          )}
+          <Button
+            onClick={async () => {
+              if (!nuovo.nome.trim()) return toast.error('Scrivi il nome del cliente');
+              if (simili === null) {
+                const trovati = await cercaClientiSimili(nuovo.nome, nuovo.telefono).catch(() => []);
+                if (trovati.length) return setSimili(trovati as Cliente[]);
+              }
+              crea.mutate();
+            }}
+            disabled={crea.isPending}
+          >
             {crea.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salva cliente
           </Button>
           <Button variant="ghost" onClick={() => setCreazione(false)}>Annulla</Button>
