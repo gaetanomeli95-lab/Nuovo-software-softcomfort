@@ -8,7 +8,7 @@ import { SoftComfortBrand } from '@/components/common/SoftComfortBrand';
 import { problemaPassword } from '@/nuovo/identita';
 import { useSessione } from './Sessione';
 
-function Cornice({ titolo, descrizione, children }: { titolo: string; descrizione: string; children: ReactNode }) {
+export function Cornice({ titolo, descrizione, children }: { titolo: string; descrizione: string; children: ReactNode }) {
   return (
     <div className="softcomfort-shell relative flex min-h-screen items-center justify-center overflow-hidden p-4 text-[#f8f4ee]">
       <div className="pointer-events-none absolute -left-40 -top-48 h-[34rem] w-[34rem] rounded-full bg-primary/15 blur-[120px]" />
@@ -36,7 +36,7 @@ function Cornice({ titolo, descrizione, children }: { titolo: string; descrizion
   );
 }
 
-function Errore({ testo }: { testo: string | null }) {
+export function Errore({ testo }: { testo: string | null }) {
   if (!testo) return null;
   return (
     <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">

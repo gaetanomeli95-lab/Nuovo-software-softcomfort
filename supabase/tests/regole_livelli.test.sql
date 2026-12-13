@@ -28,6 +28,16 @@ update public.profili set attivo = true, sede_id = 'aaaaaaaa-0000-0000-0000-0000
 update public.profili set attivo = true, livello = 2 where nome = 'Tiziana';
 update public.profili set attivo = true, livello = 3 where nome = 'Ester';
 
+\echo '--- Sicurezza: avvisi Telegram per account nuovi e attivati'
+do $$
+declare testi text := (select string_agg(testo, ' | ' order by id) from private.coda_telegram);
+begin
+  assert testi like '%Sicurezza: nuovo account registrato (marco@prova.it)%', testi;
+  assert testi like '%Sicurezza: account attivato: Ester, livello 3. Da: pannello Supabase / sistema.%', testi;
+  assert (select count(*) from private.coda_telegram where testo like 'Sicurezza: account attivato%') = 4, testi;
+end $$;
+delete from private.coda_telegram;
+
 insert into public.aziende (id, nome) values ('bbbbbbbb-0000-0000-0000-000000000001', 'Frappi');
 insert into public.articoli (id, codice, descrizione, azienda_id, ubicazione, sede_id, quantita, prezzo_vendita) values
   ('cccccccc-0000-0000-0000-000000000001', 'DIV01', 'Divano 3 posti grigio', 'bbbbbbbb-0000-0000-0000-000000000001', 'magazzino', null, 1, 1000),
@@ -267,8 +277,33 @@ begin
   end;
 end $$;
 
+\echo '--- Livello 3 senza codice dal telefono: vale come livello 2'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
+select set_config('request.jwt.claims', '{"aal":"aal1"}', false);
+do $$ begin
+  assert private.livello() = 2, 'livello 3 con sola password deve valere 2';
+  assert (select count(*) from public.vendite_riepilogo) > 0, 'come livello 2 vede comunque le vendite';
+  begin
+    perform public.conferma_acconto((select id from public.acconti limit 1));
+    raise exception 'DOVEVA FALLIRE: conferma incasso senza verifica in due passaggi';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registra_copia_riserva();
+    raise exception 'DOVEVA FALLIRE: copia di riserva senza verifica in due passaggi';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.registro_modifiche) = 0, 'registro modifiche nascosto senza verifica in due passaggi';
+end $$;
+
 \echo '--- Livello 3 (Ester): conferma, correzione con registro, annullamento'
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
+do $$ begin
+  assert private.livello() = 3, 'con il codice dal telefono il livello 3 è pieno';
+  perform public.registra_copia_riserva();
+  assert public.ultima_copia_riserva() like '%Ester%', 'ultima copia registrata';
+end $$;
 do $$
 declare
   vid uuid := (select valore from public._t where chiave = 'v1');
@@ -316,6 +351,14 @@ end $$;
 
 reset role;
 
+\echo '--- Sicurezza: avvisi anche per le modifiche fatte da Ester'
+do $$
+declare testi text := (select string_agg(testo, ' | ' order by id) from private.coda_telegram where testo like 'Sicurezza%');
+begin
+  assert testi like '%account attivato: Nuovo, livello 1. Da: Ester.%' and testi like '%account disattivato: Nuovo. Da: Ester.%', coalesce(testi, 'nessun avviso');
+end $$;
+delete from private.coda_telegram where testo like 'Sicurezza%';
+
 \echo '--- Telegram: arrivano le azioni di livello 1 e 2, non quelle di Ester'
 do $$
 declare testi text;
@@ -357,6 +400,7 @@ reset role;
 
 \echo '--- Account non attivo e visitatore non collegato'
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000005', false);
+select set_config('request.jwt.claims', '{}', false);
 set role authenticated;
 do $$ begin
   assert (select count(*) from public.clienti) = 0, 'account non attivo vede i clienti';
