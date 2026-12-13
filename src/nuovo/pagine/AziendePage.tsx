@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Plus, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -45,6 +46,23 @@ export function AziendePage() {
     onError: (e) => toast.error(messaggioErrore(e)),
   });
 
+  const elimina = useMutation({
+    mutationFn: async (a: Azienda) => {
+      const { error } = await db().from('aziende').delete().eq('id', a.id);
+      if (error) {
+        if (error.code === '23503') {
+          throw new Error(`“${a.nome}” è già usata in articoli o vendite: non si può eliminare. Togli la spunta “Attiva” per non vederla più nelle scelte.`);
+        }
+        throw error;
+      }
+    },
+    onSuccess: (_r, a) => {
+      void qc.invalidateQueries({ queryKey: ['aziende'] });
+      toast.success(`“${a.nome}” eliminata`);
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : messaggioErrore(e)),
+  });
+
   function onCrea(e: FormEvent) {
     e.preventDefault();
     if (!nuova.nome.trim()) return toast.error('Scrivi il nome dell’azienda');
@@ -62,7 +80,7 @@ export function AziendePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Aziende" description="I cataloghi con cui lavorate. Ogni articolo venduto indica la sua azienda." />
+      <PageHeader title="Aziende" description="I cataloghi con cui lavorate. Ogni articolo venduto indica la sua azienda. Un’azienda già usata non si elimina: si disattiva togliendo la spunta “Attiva”." />
 
       <Card className="p-4">
         <h2 className="mb-3 flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4" /> Nuova azienda</h2>
@@ -97,6 +115,7 @@ export function AziendePage() {
               <th className="px-3 py-2">Referente</th>
               <th className="px-3 py-2">Email</th>
               <th className="px-3 py-2">Attiva</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
@@ -121,10 +140,24 @@ export function AziendePage() {
                     onChange={(e) => aggiorna.mutate({ id: a.id, campi: { attivo: e.target.checked } })}
                   />
                 </td>
+                <td className="px-2 py-1.5 text-right">
+                  <ConfirmDialog
+                    trigger={
+                      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Elimina ${a.nome}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    }
+                    title={`Eliminare “${a.nome}”?`}
+                    description="Sparisce dall’elenco delle aziende. Se è già usata in articoli o vendite non si può eliminare: in quel caso togli la spunta “Attiva”."
+                    confirmLabel="Elimina"
+                    destructive
+                    onConfirm={() => elimina.mutateAsync(a).catch(() => undefined)}
+                  />
+                </td>
               </tr>
             ))}
             {aziende.data && elenco.length === 0 && (
-              <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">Nessuna azienda.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Nessuna azienda.</td></tr>
             )}
           </tbody>
         </table>

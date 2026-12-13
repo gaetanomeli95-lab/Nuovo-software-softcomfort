@@ -277,6 +277,25 @@ begin
   end;
 end $$;
 
+\echo '--- Aziende: il livello 1 non elimina, il livello 2 sì (se non usata)'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000001', false);
+select set_config('request.jwt.claims', '{}', false);
+do $$ begin
+  insert into public.aziende (nome) values ('Fornitore di prova');
+  delete from public.aziende where nome = 'Fornitore di prova';
+  assert exists (select 1 from public.aziende where nome = 'Fornitore di prova'), 'il livello 1 ha eliminato un''azienda';
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000003', false);
+do $$ begin
+  delete from public.aziende where nome = 'Fornitore di prova';
+  assert not exists (select 1 from public.aziende where nome = 'Fornitore di prova'), 'il livello 2 deve poter eliminare';
+  begin
+    delete from public.aziende where id = 'bbbbbbbb-0000-0000-0000-000000000001';
+    raise exception 'DOVEVA FALLIRE: eliminata un''azienda usata nelle vendite';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
+
 \echo '--- Livello 3 senza codice dal telefono: vale come livello 2'
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
 select set_config('request.jwt.claims', '{"aal":"aal1"}', false);
