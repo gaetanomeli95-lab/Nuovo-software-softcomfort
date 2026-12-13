@@ -55,6 +55,7 @@ describe('menu per livello', () => {
 
   it('il livello 2 aggiunge la logistica ma non l’amministrazione', () => {
     expect(percorsi(2)).toContain('/logistica');
+    expect(percorsi(2)).toContain('/riepiloghi');
     expect(percorsi(2)).not.toContain('/incassi');
     expect(percorsi(2)).not.toContain('/utenti');
   });

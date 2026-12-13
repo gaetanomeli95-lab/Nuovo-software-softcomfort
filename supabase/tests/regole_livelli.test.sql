@@ -149,6 +149,8 @@ begin
   insert into public.clienti (nome, telefono) values ('Bianchi Anna', '320 000000');
   update public.clienti set telefono = '320 111111' where nome = 'Bianchi Anna'; get diagnostics n = row_count;
   assert n = 1, 'livello 1 deve poter aggiornare l''anagrafica';
+  delete from public.clienti where nome = 'Bianchi Anna'; get diagnostics n = row_count;
+  assert n = 0, 'livello 1 ha eliminato un cliente';
   acc := public.registra_acconto((select valore from public._t where chiave = 'v1'), 200, 'pos', 'saldo parziale');
   assert (select stato from public.acconti where id = acc) = 'da_incassare', 'acconto successivo rosso';
   assert (select residuo from public.vendite_riepilogo where id = (select valore from public._t where chiave = 'v1')) = 2500, 'residuo dopo secondo acconto';
@@ -248,6 +250,13 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  delete from public.clienti where nome = 'Bianchi Anna'; get diagnostics n = row_count;
+  assert n = 1, 'livello 2 deve poter eliminare un cliente senza vendite';
+  begin
+    delete from public.clienti where nome = 'Rossi Mario';
+    raise exception 'DOVEVA FALLIRE: eliminato un cliente con vendite';
+  exception when foreign_key_violation then null;
+  end;
   insert into public.articoli (codice, descrizione, quantita, prezzo_vendita) values ('MAT02', 'Materasso 80x190', 3, 250);
   assert public.rettifica_giacenza((select id from public.articoli where codice = 'MAT02'), 2) = 5, 'rettifica +2';
   assert public.rettifica_giacenza((select id from public.articoli where codice = 'MAT02'), -1) = 4, 'rettifica -1';

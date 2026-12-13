@@ -55,13 +55,13 @@ export const SEZIONI_MENU: SezioneMenu[] = [
       { to: '/logistica', label: 'Ordini e consegne', descrizione: 'Da ordinare, arrivi, venduto da consegnare.', icona: Truck, livelloMinimo: 2 },
       { to: '/magazzino', label: 'Magazzino ed expo', descrizione: 'Giacenze e pezzi in esposizione.', icona: Package, livelloMinimo: 2 },
       { to: '/aziende', label: 'Aziende', descrizione: 'Cataloghi e fornitori.', icona: Building2, livelloMinimo: 2 },
+      { to: '/riepiloghi', label: 'Riepiloghi', descrizione: 'Venduto, incassi e crediti.', icona: PieChart, livelloMinimo: 2 },
     ],
   },
   {
     titolo: 'Amministrazione',
     voci: [
       { to: '/incassi', label: 'Acconti da confermare', descrizione: 'Metti in verde gli acconti ricevuti.', icona: Landmark, livelloMinimo: 3 },
-      { to: '/riepiloghi', label: 'Riepiloghi', descrizione: 'Fatturato, incassi e andamento.', icona: PieChart, livelloMinimo: 3 },
       { to: '/registro', label: 'Registro modifiche', descrizione: 'Chi ha cambiato cosa e quando.', icona: History, livelloMinimo: 3 },
       { to: '/utenti', label: 'Utenti e sedi', descrizione: 'Account, livelli e sedi.', icona: UserCog, livelloMinimo: 3 },
     ],
