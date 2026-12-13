@@ -20,6 +20,7 @@ import { db } from '@/nuovo/supabase';
 import { useSessione } from '@/nuovo/auth/Sessione';
 import { nomeUtenteValido, normalizzaNomeUtente, proponiNomeUtente } from '@/nuovo/identita';
 import { NOME_LIVELLO, type Livello } from '@/nuovo/livelli';
+import { TelegramCard } from './TelegramCard';
 
 interface RigaProfilo {
   id: string;
@@ -228,6 +229,8 @@ export function UtentiPage() {
           </form>
         </Card>
       </div>
+
+      <TelegramCard />
 
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">

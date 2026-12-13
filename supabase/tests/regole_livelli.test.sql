@@ -317,6 +317,35 @@ begin
   assert testi not like '%Ester%', 'azioni di Ester non notificate';
 end $$;
 
+\echo '--- Telegram: funzioni riservate al server, destinatari solo livello 3 attivi'
+insert into private.telegram_collegamenti (profilo_id, chat_id) values
+  ('11111111-0000-0000-0000-000000000004', 1001),
+  ('11111111-0000-0000-0000-000000000003', 1002);
+do $$ begin
+  assert (select array_agg(chat_id) from public.telegram_destinatari()) = array[1001::bigint], 'solo Ester (livello 3) riceve';
+  assert (select count(*) from public.telegram_prendi_coda()) = 5, 'coda leggibile dal server';
+  perform public.telegram_esito((select min(id) from private.coda_telegram), true);
+  assert (select count(*) from public.telegram_prendi_coda()) = 4, 'messaggio segnato come inviato';
+  perform public.telegram_esito((select min(id) from public.telegram_prendi_coda()), false, 'bot non configurato');
+  assert (select errore from private.coda_telegram where errore is not null limit 1) = 'bot non configurato', 'motivo del mancato invio salvato';
+  assert not public.telegram_segreto_valido('sbagliato'), 'segreto sbagliato rifiutato';
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
+set role authenticated;
+do $$ begin
+  begin
+    perform public.telegram_prendi_coda();
+    raise exception 'DOVEVA FALLIRE: il browser legge la coda Telegram';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.telegram_salva_collegamento(auth.uid(), 999);
+    raise exception 'DOVEVA FALLIRE: il browser collega Telegram da solo';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 \echo '--- Account non attivo e visitatore non collegato'
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000005', false);
 set role authenticated;
