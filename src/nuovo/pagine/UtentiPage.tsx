@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { KeyRound, Loader2, MapPin, Plus, SmartphoneNfc, UserPlus } from 'lucide-react';
+import { KeyRound, Loader2, MapPin, Plus, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -153,12 +153,6 @@ export function UtentiPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const azzeraTelefono = useMutation({
-    mutationFn: (p: RigaProfilo) => chiamaGestioneUtenti({ azione: 'azzera_verifica', utente_id: p.id }),
-    onSuccess: (_r, p) => toast.success(`Codice telefono azzerato: al prossimo accesso ${p.nome} collegherà il telefono nuovo.`),
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   const nomeSede = (id: string | null) => sedi.data?.find((s) => s.id === id)?.nome ?? '—';
 
   return (
@@ -297,20 +291,6 @@ export function UtentiPage() {
                     />
                   </td>
                   <td className="space-x-1.5 whitespace-nowrap px-3 py-2 text-right">
-                    {p.livello === 3 && !sonoIo && (
-                      <ConfirmDialog
-                        trigger={
-                          <Button variant="outline" size="sm">
-                            <SmartphoneNfc className="mr-1.5 h-3.5 w-3.5" /> Azzera codice telefono
-                          </Button>
-                        }
-                        title={`Azzerare il codice telefono di ${p.nome}?`}
-                        description="Da usare solo se ha perso o cambiato il telefono. Al prossimo accesso dovrà collegare il telefono nuovo inquadrando un codice QR. Arriva un avviso di sicurezza su Telegram."
-                        confirmLabel="Azzera"
-                        destructive
-                        onConfirm={() => azzeraTelefono.mutateAsync(p).catch(() => undefined)}
-                      />
-                    )}
                     <ConfirmDialog
                       trigger={
                         <Button variant="outline" size="sm">

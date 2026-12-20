@@ -1,6 +1,6 @@
 # Stato del progetto — da dove ripartire
 
-Ultimo aggiornamento: **12 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
+Ultimo aggiornamento: **20 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
 
 ## In due righe
 
@@ -22,7 +22,7 @@ tramite `src/nuovo/stampaAdattatore.ts`; caratteri +25%, logo a colori. Non sost
 **Da fare / aperto**
 - Telegram: Gaetano crea il bot con @BotFather e mette il token nei segreti Edge Functions (`TELEGRAM_BOT_TOKEN`);
   poi Ester collega il suo Telegram da Utenti e sedi. Il pianificatore (pg_cron, ogni minuto) è già attivo.
-- Supabase a pagamento prima di gennaio (backup giornalieri), verifica in due passaggi per i livello 3,
+- Supabase a pagamento prima di gennaio (backup giornalieri),
   repository GitHub privato.
 - Domanda aperta: Tiziana deve vedere i prezzi di acquisto? (oggi solo livello 3)
 - Le vecchie pagine demo (`src/features`, backend legacy) restano solo come modello di stampa e per i test e2e.
@@ -33,15 +33,12 @@ Su richiesta del titolare: cancellati vendite, righe, acconti, clienti, aziende,
 modifiche, coda Telegram e contatori (la numerazione riparte da 0001). Restano i 4 account, le 2 sedi e il
 collegamento Telegram di Ester. Le aziende eliminando i livelli 2/3 ora possono cancellarle se non usate.
 
-## Sicurezza (13/12/2026 sera)
+## Sicurezza (aggiornata il 20/12/2026)
 
-- **Verifica in due passaggi obbligatoria per il livello 3** (codice TOTP dal telefono). Il database tratta un
-  livello 3 entrato solo con la password come livello 2 (`private.livello()` guarda `aal2`, migrazione
-  `20261213140000_sicurezza.sql`, prove in `regole_livelli.test.sql`). Anche le funzioni `gestisci-utenti` e
-  `telegram` pretendono `aal2`. Schermate: `src/nuovo/auth/VerificaDuePassaggi.tsx`. Telefono perso: l'altro
-  amministratore preme "Azzera codice telefono" in Utenti e sedi (azione `azzera_verifica`).
+- Su richiesta del titolare, dal 20/12 l'accesso al gestionale di livello 3 non richiede più Authenticator. Rimangono obbligatori l'accesso con credenziali valide, un profilo attivo e il controllo del livello lato database e Edge Functions. Il livello 3 conserva tutti i permessi amministrativi; livelli 1 e 2 restano limitati. Autenticazione in due passaggi consigliata sugli account dei servizi infrastrutturali. È importante usare password uniche e robuste.
+
 - **Avvisi Telegram di sicurezza** (sempre, chiunque sia): nuovo account, attivato/disattivato, livello cambiato,
-  password reimpostata, codice telefono azzerato.
+  password reimpostata.
 - **Intestazioni di sicurezza** in `vercel.json` (CSP, niente inserimento in altri siti, nosniff, ecc.). Caratteri
   ospitati in locale (`@fontsource`), niente più Google Fonts.
 - **Copia di riserva**: in Utenti e sedi un pulsante scarica uno ZIP con tutte le tabelle (JSON + CSV per Excel)
@@ -90,7 +87,7 @@ collegamento Telegram di Ester. Le aziende eliminando i livelli 2/3 ora possono 
    `vlvmwlwzxnnizwhscvfn`, regione eu-west-1 (Irlanda). Migrazioni 0000–0300 applicate; advisor di sicurezza: restano
    solo avvisi voluti (funzioni RPC con controllo di livello interno, tabelle `private` senza accesso).
    Da fare: **disattivare le iscrizioni libere** (Authentication → Sign In / Providers), creare sedi e account
-   (password provvisoria, cambio al primo accesso), verifica in due passaggi sugli account livello 3.
+   (password provvisoria, cambio al primo accesso).
 2. **Schermate (in corso).** Fatto: `src/nuovo/` (si attiva solo con `VITE_SUPABASE_URL` e
    `VITE_SUPABASE_PUBLISHABLE_KEY`, altrimenti resta la demo), accesso con **nome utente** (email interna
    `@utenti.softcomfort.invalid`, nessuna casella condivisa) o email vera per il livello 3, cambio password
