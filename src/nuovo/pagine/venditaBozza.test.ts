@@ -38,6 +38,11 @@ describe('bozza nuova vendita', () => {
     expect(problemiBozza('c1', [riga({})], true)).toEqual(['Scegli la sede della vendita']);
   });
 
+  it('richiede piano e autoscala prima di salvare', () => {
+    expect(problemiBozza('c1', [riga({})], false, { piano: ' ', autoscala: null })).toHaveLength(2);
+    expect(problemiBozza('c1', [riga({})], false, { piano: 'Terra', autoscala: false })).toEqual([]);
+  });
+
   it('prepara i dati per il database senza acconto se è zero', () => {
     const d = payloadVendita({
       clienteId: 'c1',

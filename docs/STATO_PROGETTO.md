@@ -9,6 +9,14 @@ Ultimo aggiornamento: **20 dicembre 2026**. Aggiorna questo file alla fine di og
 si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
 collegamento delle schermate.
 
+## Feedback operativo Bagheria (20/12/2026)
+
+- Nuova vendita: piano obbligatorio (anche Terra), autoscala sì/no obbligatoria; suggerimenti articoli simili in magazzino con quantità, posizione e scelta esplicita.
+- Vendite: ricerca anche per descrizione/codice articolo, filtro venditore, cliente, intervallo date, ordinamento colonne, ritorno dalla scheda con filtri e posizione.
+- Clienti: ricerca estesa, filtri città/acquisti/saldo, ordinamento colonne, conteggio cliccabile.
+- Note: tutti i livelli possono aggiungere e modificare note senza altri permessi sulla vendita. Stato dell'incasso non mostrato al livello 1, conferma riservata al livello 3.
+- Eliminazione definitiva: solo livello 3, due conferme, restituzione delle sole giacenze non consegnate una sola volta, audit e rimozione allegati. Merce già consegnata non rientra automaticamente.
+
 ## Stato al 13/12/2026 — pronto per l'uso nelle sedi
 
 Il gestionale nuovo (cartella `src/nuovo`, backend Supabase `vlvmwlwzxnnizwhscvfn`) è completo per il lavoro

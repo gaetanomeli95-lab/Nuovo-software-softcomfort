@@ -23,6 +23,7 @@ function useRicarica(venditaId: string) {
   return () => {
     void qc.invalidateQueries({ queryKey: ['vendita', venditaId] });
     void qc.invalidateQueries({ queryKey: ['vendite'] });
+    void qc.invalidateQueries({ queryKey: ['articoli-vendite'] });
     void qc.invalidateQueries({ queryKey: ['articoli'] });
     void qc.invalidateQueries({ queryKey: ['logistica'] });
     void qc.invalidateQueries({ queryKey: ['acconti-rossi'] });

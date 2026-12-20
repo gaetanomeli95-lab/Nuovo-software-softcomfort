@@ -49,9 +49,11 @@ export function totaliBozza(righe: RigaBozza[], trasporto: string, acconto: stri
 }
 
 /** Cosa manca per poter salvare; lista vuota = si può salvare. */
-export function problemiBozza(clienteId: string | null, righe: RigaBozza[], sedeMancante = false): string[] {
+export function problemiBozza(clienteId: string | null, righe: RigaBozza[], sedeMancante = false, consegna?: { piano: string; autoscala: boolean | null }): string[] {
   const problemi: string[] = [];
   if (sedeMancante) problemi.push('Scegli la sede della vendita');
+  if (consegna && !consegna.piano.trim()) problemi.push('Indica il piano (es. Piano terra)');
+  if (consegna && consegna.autoscala === null) problemi.push('Indica se serve l’autoscala (Sì/No)');
   if (!clienteId) problemi.push('Scegli o crea il cliente');
   if (righe.length === 0) problemi.push('Aggiungi almeno un articolo');
   righe.forEach((r, i) => {

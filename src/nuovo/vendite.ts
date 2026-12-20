@@ -105,17 +105,34 @@ export function useVendite() {
   return useQuery({
     queryKey: ['vendite'],
     queryFn: async () => {
-      const { data, error } = await db()
-        .from('vendite_riepilogo')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(500);
-      if (error) throw error;
-      return data as VenditaRiepilogo[];
+      const elenco: VenditaRiepilogo[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await db().from('vendite_riepilogo').select('*').order('created_at', { ascending: false }).order('id').range(offset, offset + 499);
+        if (error) throw error;
+        elenco.push(...(data as VenditaRiepilogo[]));
+        if (data.length < 500) break;
+      }
+      return elenco;
     },
   });
 }
 
+/** Indice di descrizioni/codici per la ricerca nella pagina vendite. */
+export function useArticoliVendite() {
+  return useQuery({
+    queryKey: ['articoli-vendite'],
+    queryFn: async () => {
+      const elenco: { vendita_id: string; descrizione: string; codice: string | null }[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await db().from('vendita_righe').select('vendita_id, descrizione, codice').order('id').range(offset, offset + 499);
+        if (error) throw error;
+        elenco.push(...data);
+        if (data.length < 500) break;
+      }
+      return elenco;
+    },
+  });
+}
 export function useVendita(id: string | undefined) {
   return useQuery({
     queryKey: ['vendita', id],

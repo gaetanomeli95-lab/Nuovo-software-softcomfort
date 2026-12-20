@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ArrowLeft, CalendarClock, CheckCircle2, CircleDollarSign, Loader2, Printer, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { cn } from '@/lib/utils';
@@ -56,19 +57,56 @@ function Spunta({
   );
 }
 
+type NotaVendita = { id: string; testo: string; created_at: string; updated_at: string; autore: { nome: string } | null; modificatore: { nome: string } | null };
+function NoteVendita({ venditaId, notaOriginale }: { venditaId: string; notaOriginale: string | null }) {
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState<{ id: string | null; originale: boolean; testo: string } | null>(null);
+  const note = useQuery({
+    queryKey: ['note-vendita', venditaId],
+    queryFn: async () => {
+      const { data, error } = await db().from('vendita_note').select('id,testo,created_at,updated_at,autore:profili!vendita_note_autore_id_fkey(nome),modificatore:profili!vendita_note_modificato_da_fkey(nome)').eq('vendita_id', venditaId).order('created_at');
+      if (error) throw error;
+      return (data ?? []) as unknown as NotaVendita[];
+    },
+  });
+  const salva = useMutation({
+    mutationFn: async () => {
+      if (!edit) return;
+      const { error } = await db().rpc('salva_nota_vendita', { vendita: venditaId, testo: edit.testo, nota_id: edit.id, nota_originale: edit.originale });
+      if (error) throw error;
+    },
+    onSuccess: () => { setEdit(null); void qc.invalidateQueries({queryKey: ['note-vendita', venditaId]}); void qc.invalidateQueries({queryKey: ['vendita', venditaId]}); void qc.invalidateQueries({queryKey: ['vendite']}); toast.success('Nota salvata'); },
+    onError: e => toast.error(messaggioErrore(e)),
+  });
+  return <Card className="space-y-3 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Note della vendita</h2><Button size="sm" variant="outline" onClick={() => setEdit({id:null,originale:false,testo:''})}>Aggiungi nota</Button></div>
+    <div className="rounded-lg border p-3 text-sm"><div className="flex justify-between gap-2"><span className="font-semibold">Nota originale</span><Button variant="ghost" size="sm" onClick={() => setEdit({id:null,originale:true,testo:notaOriginale ?? ''})}>Modifica</Button></div><p className="whitespace-pre-wrap">{notaOriginale || 'Nessuna nota originale'}</p></div>
+    {note.isError && <p role="alert" className="text-sm text-destructive">Impossibile caricare le note.</p>}
+    {note.data?.map(n => <div key={n.id} className="rounded-lg border p-3 text-sm"><div className="flex justify-between gap-2"><p className="text-xs text-muted-foreground">{n.autore?.nome ?? 'Utente'} · {new Date(n.created_at).toLocaleString('it-IT')}{n.updated_at !== n.created_at ? ' · Modificata da ' + (n.modificatore?.nome ?? 'utente') + ' il ' + new Date(n.updated_at).toLocaleString('it-IT') : ''}</p><Button variant="ghost" size="sm" onClick={() => setEdit({id:n.id,originale:false,testo:n.testo})}>Modifica</Button></div><p className="whitespace-pre-wrap">{n.testo}</p></div>)}
+    {edit && <div className="space-y-2 rounded-lg border p-3"><Label htmlFor="nota-vendita-testo">{edit.originale ? 'Nota originale' : edit.id ? 'Modifica nota' : 'Nuova nota interna'}</Label><Textarea id="nota-vendita-testo" rows={3} maxLength={5000} value={edit.testo} onChange={e => setEdit({...edit,testo:e.target.value})}/><div className="flex gap-2"><Button size="sm" disabled={salva.isPending || (!edit.originale && !edit.testo.trim())} onClick={() => salva.mutate()}>Salva nota</Button><Button size="sm" variant="ghost" onClick={() => setEdit(null)}>Annulla</Button></div></div>}
+  </Card>;
+}
+
 export function VenditaDettaglioPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const back = (location.state as { ritornoVendite?: string } | null)?.ritornoVendite;
+  const ritorno = back?.startsWith('/vendite') || back?.startsWith('/clienti/') ? back : '/vendite';
+  useEffect(() => { const main = document.querySelector<HTMLElement>('.softcomfort-workspace'); if(main) main.scrollTop = 0; }, [id]);
   const { profilo } = useSessione();
   const qc = useQueryClient();
   const q = useVendita(id);
   const livello = profilo?.livello ?? 1;
 
   const [nuovoAcconto, setNuovoAcconto] = useState({ importo: '', metodo: 'contanti', note: '' });
+  const [confermaElimina, setConfermaElimina] = useState(false);
   const [consegna, setConsegna] = useState<{ data: string; ora: string; note: string } | null>(null);
 
   const ricarica = () => {
     void qc.invalidateQueries({ queryKey: ['vendita', id] });
     void qc.invalidateQueries({ queryKey: ['vendite'] });
+    void qc.invalidateQueries({ queryKey: ['articoli-vendite'] });
   };
 
   const logistica = useMutation({
@@ -111,7 +149,7 @@ export function VenditaDettaglioPage() {
     onSuccess: () => {
       setNuovoAcconto({ importo: '', metodo: 'contanti', note: '' });
       ricarica();
-      toast.success('Acconto registrato (da incassare)');
+      toast.success(livello === 1 ? 'Acconto registrato' : 'Acconto registrato (da incassare)');
     },
     onError: (e) => toast.error(messaggioErrore(e)),
   });
@@ -137,9 +175,27 @@ export function VenditaDettaglioPage() {
     onError: (e) => toast.error(messaggioErrore(e)),
   });
 
+  const elimina = useMutation({
+    mutationFn: async (numero: string) => {
+      const { data, error } = await db().rpc('elimina_vendita', { vendita: id, conferma_numero: numero });
+      if (error) throw error;
+      const percorsi = (data ?? []) as string[];
+      if (percorsi.length) {
+        const { error: fileError } = await db().storage.from('allegati').remove(percorsi);
+        if (fileError) toast.warning('Vendita eliminata. Alcuni file allegati richiedono pulizia separata.');
+      }
+    },
+    onSuccess: () => {
+      for (const key of ['vendite','vendita','articoli','articoli-vendite','clienti','logistica','acconti-rossi','pagamenti','registro','note-vendita','allegati']) void qc.invalidateQueries({queryKey:[key]});
+      toast.success('Vendita eliminata definitivamente');
+      navigate(ritorno, {replace:true});
+    },
+    onError: e => toast.error(messaggioErrore(e)),
+  });
+
   if (q.isLoading) return <p className="text-muted-foreground">Caricamento…</p>;
   const v = q.data?.vendita;
-  if (!v) return <p>Vendita non trovata. <Link to="/vendite" className="underline">Torna alle vendite</Link></p>;
+  if (!v) return <p>Vendita non trovata. <Link to={ritorno} className="underline">Torna alle vendite</Link></p>;
   const righe = q.data!.righe;
   const acconti = q.data!.acconti;
   const chiusa = v.stato === 'annullata' || v.stato === 'chiusa';
@@ -149,7 +205,7 @@ export function VenditaDettaglioPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/vendite" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link to={ritorno} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Vendite
       </Link>
       <PageHeader
@@ -160,7 +216,7 @@ export function VenditaDettaglioPage() {
             <SedeBadge nome={v.sede_nome} />
             <StatoBadge stato={v.stato} />
             <Button asChild variant="outline" size="sm">
-              <Link to={`/vendite/${v.id}/stampa`}><Printer className="mr-1.5 h-4 w-4" /> Stampa</Link>
+              <Link to={`/vendite/${v.id}/stampa`} state={location.state}><Printer className="mr-1.5 h-4 w-4" /> Stampa</Link>
             </Button>
           </>
         }
@@ -175,7 +231,7 @@ export function VenditaDettaglioPage() {
           <p className="text-muted-foreground">
             Piano {v.piano || '—'} · Ascensore {v.ascensore === null ? '—' : v.ascensore ? 'sì' : 'no'} · Autoscala {v.autoscala == null ? '—' : v.autoscala ? 'sì' : 'no'}
           </p>
-          {v.note && <p className="rounded bg-muted px-2 py-1">{v.note}</p>}
+
         </Card>
 
         <Card className="space-y-2 p-4 text-sm">
@@ -212,6 +268,8 @@ export function VenditaDettaglioPage() {
           </div>
         </Card>
       </div>
+
+      <NoteVendita venditaId={v.id} notaOriginale={v.note} />
 
       <Card className="overflow-x-auto">
         <h2 className="border-b px-4 py-3 font-semibold">Articoli</h2>
@@ -266,14 +324,14 @@ export function VenditaDettaglioPage() {
         <h2 className="mb-3 flex items-center gap-2 font-semibold"><CircleDollarSign className="h-4 w-4" /> Acconti e saldo</h2>
         <ul className="space-y-2">
           {acconti.map((a) => (
-            <li key={a.id} className={cn('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2', a.stato === 'incassato' ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50')}>
+            <li key={a.id} className={cn('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2', livello === 1 ? 'bg-muted/25' : a.stato === 'incassato' ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50')}>
               <div className="text-sm">
                 {a.id === saldoId && <span className="mr-2 rounded bg-foreground px-1.5 py-0.5 text-xs font-bold text-background">SALDO</span>}
                 <b>{euro(a.importo)}</b> · {ETICHETTA_METODO[a.metodo] ?? a.metodo} · {dataBreve(a.data)}
                 {a.note && <span className="text-muted-foreground"> · {a.note}</span>}
-                <span className={cn('ml-2 rounded-full px-2 py-0.5 text-xs font-bold', a.stato === 'incassato' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')}>
+                {livello >= 2 && <span className={cn('ml-2 rounded-full px-2 py-0.5 text-xs font-bold', a.stato === 'incassato' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')}>
                   {a.stato === 'incassato' ? `Incassato ${dataBreve(a.incassato_il)}` : 'Da incassare'}
-                </span>
+                </span>}
               </div>
               {livello === 3 && (
                 <div className="flex items-center gap-1">
@@ -329,7 +387,7 @@ export function VenditaDettaglioPage() {
                 </Button>
               }
               title={`Registrare un acconto di ${euro(Number(nuovoAcconto.importo.replace(',', '.')) || 0)}?`}
-              description={livello < 3 ? 'Verrà registrato in rosso (da incassare) e non potrai modificarlo: per correzioni chiama l’amministrazione.' : 'Verrà registrato in rosso: poi puoi confermarlo come incassato.'}
+              description={livello === 1 ? 'L’acconto sarà registrato. Per correzioni contatta l’amministrazione.' : livello === 2 ? 'Verrà registrato in rosso (da incassare) e non potrai modificarlo: per correzioni chiama l’amministrazione.' : 'Verrà registrato in rosso: poi puoi confermarlo come incassato.'}
               confirmLabel="Registra"
               onConfirm={() => aggiungiAcconto.mutateAsync().catch(() => undefined)}
             />
@@ -346,6 +404,12 @@ export function VenditaDettaglioPage() {
         <Card className="flex flex-wrap items-center gap-2 p-4">
           <span className="mr-2 text-sm font-semibold">Amministrazione:</span>
           {correzioni && <CorreggiVendita vendita={v} />}
+          <ConfirmDialog trigger={<Button variant="destructive" size="sm">Elimina definitivamente</Button>}
+            title={`Eliminare la vendita ${v.numero}?`} description="Questa operazione cancella la vendita, le righe, gli acconti e gli allegati. Le giacenze non consegnate tornano disponibili una sola volta. Il registro conserva traccia."
+            confirmLabel="Continua" destructive onConfirm={() => setConfermaElimina(true)} />
+          <ConfirmDialog open={confermaElimina} onOpenChange={setConfermaElimina}
+            title={`Conferma definitiva: ${v.numero}`} description="Non sarà possibile recuperare la vendita dal gestionale. I prodotti già consegnati non rientrano automaticamente in magazzino. Procedere?"
+            confirmLabel="Elimina per sempre" destructive onConfirm={() => elimina.mutateAsync(v.numero).catch(() => undefined)} />
           {v.stato === 'annullata' ? (
             <ConfirmDialog
               trigger={<Button variant="outline" size="sm">Riattiva vendita</Button>}

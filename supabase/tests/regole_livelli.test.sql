@@ -60,6 +60,7 @@ insert into public._t values ('v1', public.crea_vendita('{
   "sede_id": "aaaaaaaa-0000-0000-0000-000000000002",
   "data": "2020-01-01",
   "sconto": 500,
+  "piano": "Terra",
   "ascensore": false,
   "autoscala": true,
   "righe": [
@@ -125,7 +126,7 @@ end $$;
 
 do $$ begin
   begin
-    insert into public.vendite (numero, sede_id, cliente_id) values ('X', 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001');
+    insert into public.vendite (numero, sede_id, cliente_id, piano, autoscala) values ('X', 'aaaaaaaa-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001','Terra',false);
     raise exception 'DOVEVA FALLIRE: inserimento diretto vendita';
   exception when insufficient_privilege then null;
   end;
@@ -170,22 +171,22 @@ end $$;
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000002', false);
 do $$ begin
   begin
-    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000001","quantita":1}]}'::jsonb);
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","piano":"Terra","autoscala":false,"righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000001","quantita":1}]}'::jsonb);
     raise exception 'DOVEVA FALLIRE: venduto due volte';
   exception when check_violation then null;
   end;
   begin
-    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"expo","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1,"azienda_id":"bbbbbbbb-0000-0000-0000-000000000001"}]}'::jsonb);
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","piano":"Terra","autoscala":false,"righe":[{"origine":"expo","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1,"azienda_id":"bbbbbbbb-0000-0000-0000-000000000001"}]}'::jsonb);
     raise exception 'DOVEVA FALLIRE: articolo di magazzino venduto come expo';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"da_ordinare","descrizione":"Letto","quantita":1,"prezzo_unitario":800}]}'::jsonb);
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","piano":"Terra","autoscala":false,"righe":[{"origine":"da_ordinare","descrizione":"Letto","quantita":1,"prezzo_unitario":800}]}'::jsonb);
     raise exception 'DOVEVA FALLIRE: da ordinare senza azienda';
   exception when check_violation then null;
   end;
   begin
-    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1}]}'::jsonb);
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","piano":"Terra","autoscala":false,"righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000003","quantita":1}]}'::jsonb);
     raise exception 'DOVEVA FALLIRE: articolo di magazzino senza azienda';
   exception when check_violation then null;
   end;
@@ -198,6 +199,7 @@ do $$ begin
   end;
   perform public.crea_vendita(jsonb_build_object(
     'cliente_id', 'dddddddd-0000-0000-0000-000000000001',
+    'piano', 'Terra', 'autoscala', false,
     'righe', jsonb_build_array(jsonb_build_object(
       'origine', 'magazzino', 'articolo_id', 'cccccccc-0000-0000-0000-000000000003', 'quantita', 2,
       'azienda_id', (select id from public.aziende where nome = 'Mondo Convenienza')))));
@@ -208,6 +210,7 @@ end $$;
 
 insert into public._t values ('v2', public.crea_vendita('{
   "cliente_id": "dddddddd-0000-0000-0000-000000000001",
+  "piano": "Terra", "autoscala": false,
   "righe": [{"origine": "expo", "articolo_id": "cccccccc-0000-0000-0000-000000000002", "quantita": 1, "prezzo_unitario": 450}]
 }'::jsonb));
 do $$ begin
@@ -406,7 +409,7 @@ do $$ begin
   assert (select count(*) from public.clienti) = 0, 'account non attivo vede i clienti';
   assert (select count(*) from public.vendite_riepilogo) = 0, 'account non attivo vede le vendite';
   begin
-    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","righe":[]}'::jsonb);
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","piano":"Terra","autoscala":false,"righe":[]}'::jsonb);
     raise exception 'DOVEVA FALLIRE: vendita da account non attivo';
   exception when insufficient_privilege then null;
   end;
@@ -426,6 +429,84 @@ do $$ begin
     raise exception 'DOVEVA FALLIRE: anon crea vendite';
   exception when insufficient_privilege then null;
   end;
+end $$;
+reset role;
+
+
+\echo '--- Feedback Bagheria: campi obbligatori, note, cancellazione e stock'
+select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000001',false);
+set role authenticated;
+do $$
+declare v uuid := (select valore from public._t where chiave='v1'); n uuid; t numeric; numero_v text;
+begin
+  select totale, numero into t, numero_v from public.vendite_riepilogo where id=v;
+  perform public.salva_nota_vendita(v,'Nota originale aggiornata',null,true);
+  n := public.salva_nota_vendita(v,'Seconda nota');
+  perform public.salva_nota_vendita(v,'Seconda nota aggiornata',n,false);
+  assert (select note from public.vendite where id=v)='Nota originale aggiornata';
+  assert (select testo from public.vendita_note where id=n)='Seconda nota aggiornata';
+  assert (select totale from public.vendite_riepilogo where id=v)=t;
+  begin
+    perform public.elimina_vendita(v,numero_v);
+    raise exception 'DOVEVA FALLIRE: cancellazione livello 1';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","autoscala":false,"righe":[{"origine":"da_ordinare","descrizione":"Test","azienda_id":"bbbbbbbb-0000-0000-0000-000000000001","prezzo_unitario":10}]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: piano mancante';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","piano":"Terra","righe":[{"origine":"da_ordinare","descrizione":"Test","azienda_id":"bbbbbbbb-0000-0000-0000-000000000001","prezzo_unitario":10}]}'::jsonb);
+    raise exception 'DOVEVA FALLIRE: autoscala mancante';
+  exception when check_violation then null;
+  end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000003',false);
+set role authenticated;
+do $$
+declare v uuid := (select valore from public._t where chiave='v1'); numero_v text;
+begin
+  select numero into numero_v from public.vendite where id=v;
+  perform public.salva_nota_vendita(v,'Nota logistica');
+  begin
+    perform public.elimina_vendita(v,numero_v);
+    raise exception 'DOVEVA FALLIRE: cancellazione livello 2';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000004',false);
+set role authenticated;
+do $$
+declare v uuid; numero_v text; prima integer; riga uuid; stato_in text;
+begin
+  select quantita into prima from public.articoli where codice='MAT01';
+  -- Prova con tre casi: vendita attiva, già annullata e merce già consegnata.
+  foreach stato_in in array array['attiva','annullata','consegnata'] loop
+    v := public.crea_vendita('{"cliente_id":"dddddddd-0000-0000-0000-000000000001","sede_id":"aaaaaaaa-0000-0000-0000-000000000001","piano":"Terra","autoscala":false,"righe":[{"origine":"magazzino","articolo_id":"cccccccc-0000-0000-0000-000000000003","azienda_id":"bbbbbbbb-0000-0000-0000-000000000001","quantita":1,"prezzo_unitario":50}],"acconto":{"importo":5,"metodo":"contanti"}}'::jsonb);
+    select numero into numero_v from public.vendite where id=v;
+    assert (select quantita from public.articoli where codice='MAT01')=prima-1;
+    if stato_in='annullata' then update public.vendite set stato='annullata' where id=v; end if;
+    if stato_in='consegnata' then
+      select id into riga from public.vendita_righe where vendita_id=v;
+      perform public.aggiorna_logistica_riga(riga,consegnato=>true);
+    end if;
+    perform public.salva_nota_vendita(v,'Nota da eliminare');
+    begin
+      perform public.elimina_vendita(v,'NON CORRISPONDE');
+      raise exception 'DOVEVA FALLIRE: numero non corrispondente';
+    exception when check_violation then null;
+    end;
+    perform public.elimina_vendita(v,numero_v);
+    assert not exists(select 1 from public.vendite where id=v);
+    assert not exists(select 1 from public.vendita_righe where vendita_id=v);
+    assert not exists(select 1 from public.acconti where vendita_id=v);
+    assert not exists(select 1 from public.vendita_note where vendita_id=v);
+    assert exists(select 1 from public.registro_modifiche where record_id=v and tabella='vendite' and azione='delete');
+    assert (select quantita from public.articoli where codice='MAT01')=prima-(case when stato_in='consegnata' then 1 else 0 end), 'giacenza errata dopo eliminazione: '||stato_in;
+  end loop;
 end $$;
 reset role;
 
