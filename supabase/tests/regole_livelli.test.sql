@@ -436,7 +436,7 @@ reset role;
 \echo '--- Feedback Bagheria: campi obbligatori, note, cancellazione e stock'
 select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000001',false);
 set role authenticated;
-do $
+do $$
 declare v uuid := (select valore from public._t where chiave='v1'); n uuid; t numeric; numero_v text;
 begin
   select totale, numero into t, numero_v from public.vendite_riepilogo where id=v;
@@ -461,11 +461,11 @@ begin
     raise exception 'DOVEVA FALLIRE: autoscala mancante';
   exception when check_violation then null;
   end;
-end $;
+end $$;
 reset role;
 select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000003',false);
 set role authenticated;
-do $
+do $$
 declare v uuid := (select valore from public._t where chiave='v1'); numero_v text;
 begin
   select numero into numero_v from public.vendite where id=v;
@@ -475,11 +475,11 @@ begin
     raise exception 'DOVEVA FALLIRE: cancellazione livello 2';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 reset role;
 select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000004',false);
 set role authenticated;
-do $
+do $$
 declare v uuid; numero_v text; prima integer; riga uuid; stato_in text;
 begin
   select quantita into prima from public.articoli where codice='MAT01';
@@ -507,7 +507,7 @@ begin
     assert exists(select 1 from public.registro_modifiche where record_id=v and tabella='vendite' and azione='delete');
     assert (select quantita from public.articoli where codice='MAT01')=prima-(case when stato_in='consegnata' then 1 else 0 end), 'giacenza errata dopo eliminazione: '||stato_in;
   end loop;
-end $;
+end $$;
 reset role;
 
 \echo 'TUTTE LE PROVE SUPERATE'
