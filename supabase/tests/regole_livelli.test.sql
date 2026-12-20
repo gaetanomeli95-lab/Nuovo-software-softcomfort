@@ -296,30 +296,11 @@ do $$ begin
   end;
 end $$;
 
-\echo '--- Livello 3 senza codice dal telefono: vale come livello 2'
+\echo '--- Livello 3 (Ester): conferma, correzione con registro, annullamento'
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
 select set_config('request.jwt.claims', '{"aal":"aal1"}', false);
 do $$ begin
-  assert private.livello() = 2, 'livello 3 con sola password deve valere 2';
-  assert (select count(*) from public.vendite_riepilogo) > 0, 'come livello 2 vede comunque le vendite';
-  begin
-    perform public.conferma_acconto((select id from public.acconti limit 1));
-    raise exception 'DOVEVA FALLIRE: conferma incasso senza verifica in due passaggi';
-  exception when insufficient_privilege then null;
-  end;
-  begin
-    perform public.registra_copia_riserva();
-    raise exception 'DOVEVA FALLIRE: copia di riserva senza verifica in due passaggi';
-  exception when insufficient_privilege then null;
-  end;
-  assert (select count(*) from public.registro_modifiche) = 0, 'registro modifiche nascosto senza verifica in due passaggi';
-end $$;
-
-\echo '--- Livello 3 (Ester): conferma, correzione con registro, annullamento'
-select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
-select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
-do $$ begin
-  assert private.livello() = 3, 'con il codice dal telefono il livello 3 è pieno';
+  assert private.livello() = 3, 'account attivo di livello 3 con password mantiene il livello 3';
   perform public.registra_copia_riserva();
   assert public.ultima_copia_riserva() like '%Ester%', 'ultima copia registrata';
 end $$;

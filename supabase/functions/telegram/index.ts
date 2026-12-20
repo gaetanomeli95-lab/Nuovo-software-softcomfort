@@ -30,18 +30,7 @@ async function telegram(metodo: string, corpo?: unknown) {
   return r.json();
 }
 
-/** Livello di garanzia dell'accesso scritto nel token (già verificato da getUser). */
-function garanzia(req: Request): string {
-  try {
-    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-    const parte = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(parte.padEnd(parte.length + ((4 - (parte.length % 4)) % 4), '='))).aal ?? 'aal1';
-  } catch {
-    return 'aal1';
-  }
-}
-
-/** Utente collegato al gestionale, di livello 3 ed entrato con il codice dal telefono? */
+/** Utente autenticato, attivo e di livello 3? */
 async function amministratore(req: Request): Promise<string | null> {
   const chiamante = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
@@ -49,7 +38,7 @@ async function amministratore(req: Request): Promise<string | null> {
   const { data } = await chiamante.auth.getUser();
   if (!data.user) return null;
   const { data: p } = await admin.from('profili').select('livello, attivo').eq('id', data.user.id).maybeSingle();
-  return p?.attivo && p.livello === 3 && garanzia(req) === 'aal2' ? data.user.id : null;
+  return p?.attivo && p.livello === 3 ? data.user.id : null;
 }
 
 Deno.serve(async (req) => {

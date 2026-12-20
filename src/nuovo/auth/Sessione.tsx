@@ -31,10 +31,6 @@ export type StatoSessione =
   | 'non_attivo'
   /** Il profilo non si è potuto leggere (rete o permessi): non è la stessa cosa di "non attivo". */
   | 'errore'
-  /** Livello 3: deve ancora attivare la verifica in due passaggi (codice dal telefono). */
-  | 'attiva_verifica'
-  /** Livello 3: ha la verifica attiva, deve scrivere il codice di adesso. */
-  | 'codice_verifica'
   | 'attivo';
 
 interface SessioneCtx {
@@ -95,19 +91,6 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
   const caricandoProfilo = Boolean(utenteId) && profiloQuery.isPending;
   const profiloInErrore = Boolean(utenteId) && profiloQuery.isError;
 
-  // Livello 3: serve anche il codice dal telefono ("aal2"). Il database lo pretende comunque.
-  const servonoDuePassaggi = profilo?.attivo === true && profilo.livello === 3;
-  const garanziaQuery = useQuery({
-    queryKey: ['garanzia-accesso', session?.access_token ?? null],
-    queryFn: async () => {
-      const { data, error } = await db().auth.mfa.getAuthenticatorAssuranceLevel();
-      if (error) throw error;
-      return data;
-    },
-    enabled: servonoDuePassaggi && Boolean(session),
-    staleTime: Infinity,
-  });
-
   const caricaProfilo = useCallback(async () => {
     await profiloQuery.refetch();
   }, [profiloQuery]);
@@ -143,15 +126,8 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
     if (caricandoProfilo && !profilo) return 'caricamento';
     if (profiloInErrore) return 'errore';
     if (!profilo || !profilo.attivo) return 'non_attivo';
-    if (servonoDuePassaggi) {
-      if (garanziaQuery.isPending) return 'caricamento';
-      if (garanziaQuery.isError) return 'errore';
-      if (garanziaQuery.data.currentLevel !== 'aal2') {
-        return garanziaQuery.data.nextLevel === 'aal2' ? 'codice_verifica' : 'attiva_verifica';
-      }
-    }
     return 'attivo';
-  }, [session, profilo, caricandoProfilo, profiloInErrore, servonoDuePassaggi, garanziaQuery.isPending, garanziaQuery.isError, garanziaQuery.data]);
+  }, [session, profilo, caricandoProfilo, profiloInErrore]);
 
   const value = useMemo<SessioneCtx>(
     () => ({
