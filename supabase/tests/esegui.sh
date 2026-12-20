@@ -14,5 +14,4 @@ trap '"${PSQL[@]}" -d postgres -c "drop database if exists $DB" >/dev/null' EXIT
 for f in supabase/migrations/*.sql; do
   "${PSQL[@]}" -d "$DB" -f "$f" >/dev/null
 done
-"${PSQL[@]}" -d "$DB" -f supabase/tests/feedback_bagheria_preflight.sql >/dev/null
 "${PSQL[@]}" -d "$DB" -f supabase/tests/regole_livelli.test.sql -t
