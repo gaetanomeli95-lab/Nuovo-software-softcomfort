@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Info, Printer, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DocumentoTrasporto } from '@/features/selling-bills/DocumentoTrasporto';
@@ -25,6 +25,7 @@ const STILE_STAMPA = `
 
 export function StampaVenditaPage() {
   const { id } = useParams();
+  const location = useLocation();
   const [params] = useSearchParams();
   const tipo: TipoStampa = params.get('tipo') === 'bolla' ? 'bolla' : 'documento';
   const q = useVendita(id);
@@ -59,7 +60,7 @@ export function StampaVenditaPage() {
       <div className="print-toolbar sticky top-0 z-20 border-b border-[#ded6cf] bg-[#f7f3ee]/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-[210mm] flex-wrap items-center gap-2">
           <Button variant="outline" asChild>
-            <Link to={`/vendite/${id}`}><ArrowLeft className="h-4 w-4" /> Torna alla vendita</Link>
+            <Link to={`/vendite/${id}`} state={location.state}><ArrowLeft className="h-4 w-4" /> Torna alla vendita</Link>
           </Button>
           <div className="flex items-center gap-2 rounded-xl border border-[#eadfcf] bg-[#fffaf1] px-3 py-2 text-[11px] text-[#735728]">
             <Info className="h-4 w-4 shrink-0" />
@@ -67,10 +68,10 @@ export function StampaVenditaPage() {
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant={tipo === 'documento' ? 'default' : 'outline'} asChild>
-              <Link to={`/vendite/${id}/stampa?tipo=documento`}><FileText className="h-4 w-4" /> Documento vendita</Link>
+              <Link to={`/vendite/${id}/stampa?tipo=documento`} state={location.state}><FileText className="h-4 w-4" /> Documento vendita</Link>
             </Button>
             <Button variant={tipo === 'bolla' ? 'default' : 'outline'} asChild>
-              <Link to={`/vendite/${id}/stampa?tipo=bolla`}><Truck className="h-4 w-4" /> DDT (bolla di consegna)</Link>
+              <Link to={`/vendite/${id}/stampa?tipo=bolla`} state={location.state}><Truck className="h-4 w-4" /> DDT (bolla di consegna)</Link>
             </Button>
             <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Stampa / Salva PDF</Button>
           </div>

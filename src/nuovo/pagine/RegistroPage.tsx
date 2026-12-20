@@ -28,6 +28,7 @@ const TABELLE: Record<string, string> = {
   articoli: 'Magazzino',
   profili: 'Utente',
   vendita_allegati: 'Allegato',
+  vendita_note: 'Nota vendita',
 };
 
 const AZIONI = { insert: 'Inserito', update: 'Modificato', delete: 'Eliminato' } as const;

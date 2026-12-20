@@ -15,6 +15,7 @@ import { db } from '@/nuovo/supabase';
 import { useSessione } from '@/nuovo/auth/Sessione';
 import { GraffettaSelezione } from '@/nuovo/allegati';
 import { caricaAllegati } from '@/nuovo/allegatiFile';
+import { cercaArticoliSimili, chiaveVerificaArticolo } from './articoliSimili';
 import { cercaClientiSimili } from '@/nuovo/clienti';
 import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo, type Azienda } from '@/nuovo/dati';
 import {
@@ -284,11 +285,19 @@ export function NuovaVenditaPage() {
   const sceglieSede = Boolean(profilo && (profilo.livello === 3 || !profilo.sedeId));
   const [sedeId, setSedeId] = useState('');
   const [conferma, setConferma] = useState(false);
+  const [ordinaComunque, setOrdinaComunque] = useState<Record<string, string>>({});
 
   const nomeAzienda = useMemo(() => new Map((aziende.data ?? []).map((a) => [a.id, a.nome])), [aziende.data]);
   const nomeSede = useMemo(() => new Map((sedi.data ?? []).map((s) => [s.id, s.nome])), [sedi.data]);
   const totali = totaliBozza(righe, trasporto, acconto.importo);
-  const problemi = problemiBozza(cliente?.id ?? null, righe, sceglieSede && !sedeId);
+  const giaScelti = new Set(righe.map(r => r.articoloId).filter(Boolean) as string[]);
+  const similiPerRiga = new Map(righe.map(r => [r.chiave, cercaArticoliSimili(r, articoli.data ?? [], giaScelti)]));
+  const problemi = problemiBozza(cliente?.id ?? null, righe, sceglieSede && !sedeId, consegna);
+  righe.forEach((r, i) => {
+    if ((similiPerRiga.get(r.chiave)?.length ?? 0) > 0 && ordinaComunque[r.chiave] !== chiaveVerificaArticolo(r)) {
+      problemi.push(`Articolo ${i + 1}: verifica la merce simile in magazzino`);
+    }
+  });
 
   function scegliCliente(c: Cliente | null) {
     setCliente(c);
@@ -357,6 +366,7 @@ export function NuovaVenditaPage() {
       }
       void qc.invalidateQueries({ queryKey: ['articoli'] });
       void qc.invalidateQueries({ queryKey: ['vendite'] });
+      void qc.invalidateQueries({ queryKey: ['articoli-vendite'] });
       navigate(idVendita ? `/vendite/${idVendita}` : '/vendite');
     },
     onError: (e) => {
@@ -364,8 +374,6 @@ export function NuovaVenditaPage() {
       void qc.invalidateQueries({ queryKey: ['articoli'] });
     },
   });
-
-  const giaScelti = new Set(righe.map((r) => r.articoloId).filter(Boolean) as string[]);
 
   return (
     <div className="space-y-5">
@@ -453,6 +461,18 @@ export function NuovaVenditaPage() {
                   <Input id={`cod-${r.chiave}`} value={r.codice} onChange={(e) => modifica(r.chiave, { codice: e.target.value })} />
                 </div>
               )}
+              {r.origine === 'da_ordinare' && (similiPerRiga.get(r.chiave)?.length ?? 0) > 0 && ordinaComunque[r.chiave] !== chiaveVerificaArticolo(r) && (
+                <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p className="font-semibold">Articolo uguale o simile in magazzino. È lo stesso articolo?</p>
+                  {similiPerRiga.get(r.chiave)?.map(a => (
+                    <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-white p-2">
+                      <div><b>{a.descrizione}</b><p className="text-xs">{[a.codice, nomeAzienda.get(a.azienda_id ?? ''), 'Magazzino', nomeSede.get(a.sede_id ?? ''), a.posizione].filter(Boolean).join(' · ')} · {a.quantita} disponibili</p></div>
+                      <Button type="button" size="sm" variant="outline" disabled={a.quantita < quantitaRiga(r)} onClick={() => modifica(r.chiave, { origine: 'magazzino', articoloId: a.id, codice: a.codice ?? '', descrizione: a.descrizione, aziendaId: a.azienda_id ?? r.aziendaId, prezzo: r.prezzo || String(a.prezzo_vendita ?? ''), disponibili: a.quantita })}>Usa questo</Button>
+                    </div>
+                  ))}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setOrdinaComunque(p => ({ ...p, [r.chiave]: chiaveVerificaArticolo(r) }))}>Non è lo stesso: ordina comunque</Button>
+                </div>
+              )}
               <p className="text-right text-sm text-muted-foreground">Totale riga: <b className="text-foreground">{euro(quantitaRiga(r) * Math.max(0, numero(r.prezzo)))}</b></p>
             </div>
           );
@@ -526,14 +546,15 @@ export function NuovaVenditaPage() {
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="cons-piano">Piano</Label>
-            <Input id="cons-piano" value={consegna.piano} onChange={(e) => setConsegna({ ...consegna, piano: e.target.value })} />
+            <Label htmlFor="cons-piano">Piano *</Label>
+            <Input id="cons-piano" required placeholder="Es. Terra, 1°" value={consegna.piano} onChange={(e) => setConsegna({ ...consegna, piano: e.target.value })} />
           </div>
           {(['ascensore', 'autoscala'] as const).map((campo) => (
             <div key={campo} className="space-y-1.5">
-              <Label htmlFor={`cons-${campo}`}>{campo === 'ascensore' ? 'Ascensore' : 'Autoscala'}</Label>
+              <Label htmlFor={`cons-${campo}`}>{campo === 'ascensore' ? 'Ascensore' : 'Autoscala *'}</Label>
               <select
                 id={`cons-${campo}`}
+                required={campo === 'autoscala'}
                 className={SELECT_CLASSE}
                 value={consegna[campo] === null ? '' : consegna[campo] ? 'si' : 'no'}
                 onChange={(e) => setConsegna({ ...consegna, [campo]: e.target.value === '' ? null : e.target.value === 'si' })}
@@ -571,7 +592,7 @@ export function NuovaVenditaPage() {
           <Label htmlFor="acc-note">Note acconto</Label>
           <Input id="acc-note" value={acconto.note} onChange={(e) => setAcconto({ ...acconto, note: e.target.value })} />
         </div>
-        {numero(acconto.importo) > 0 && profilo && profilo.livello < 3 && (
+        {numero(acconto.importo) > 0 && profilo && profilo.livello === 2 && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 sm:col-span-3">
             L’acconto viene registrato <b>in rosso (da incassare)</b>. Diventa verde quando l’amministrazione conferma di aver ricevuto i soldi.
           </p>
@@ -623,7 +644,7 @@ export function NuovaVenditaPage() {
         title="Salvare la vendita?"
         description={
           profilo && profilo.livello < 3
-            ? 'Dopo il salvataggio non potrai più modificarla: per correzioni dovrai chiamare l’amministrazione. Controlla articoli, prezzi e acconto.'
+            ? 'Dopo il salvataggio potrai aggiornare le note, ma per altre correzioni dovrai chiamare l’amministrazione. Controlla articoli, prezzi e acconto.'
             : 'Controlla articoli, prezzi e acconto.'
         }
         confirmLabel="Salva"

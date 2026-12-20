@@ -17,14 +17,20 @@ import { SELECT_CLASSE, euro, messaggioErrore } from '@/nuovo/dati';
 import { dataBreve, useVendite } from '@/nuovo/vendite';
 import { CAMPI_CLIENTE, cercaClientiSimili, type Cliente } from '@/nuovo/clienti';
 import { SedeBadge, StatoBadge } from './VenditePage';
+import { ColonnaOrdinabile, confronta } from './filtriTabelle';
 
 function useClienti() {
   return useQuery({
     queryKey: ['clienti'],
     queryFn: async () => {
-      const { data, error } = await db().from('clienti').select(CAMPI_CLIENTE).order('nome').limit(2000);
-      if (error) throw error;
-      return (data ?? []) as Cliente[];
+      const elenco: Cliente[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await db().from('clienti').select(CAMPI_CLIENTE).order('nome').order('id').range(offset, offset+499);
+        if (error) throw error;
+        elenco.push(...(data as Cliente[]));
+        if (data.length < 500) break;
+      }
+      return elenco;
     },
   });
 }
@@ -141,14 +147,20 @@ export function ClientiPage() {
   const navigate = useNavigate();
   const [testo, setTesto] = useState('');
   const [nuovo, setNuovo] = useState(false);
+  const [citta, setCitta] = useState('');
+  const [acquisti, setAcquisti] = useState('');
+  const [saldo, setSaldo] = useState('');
+  const [ordine, setOrdine] = useState('nome');
+  const [direzione, setDirezione] = useState<'asc' | 'desc'>('asc');
+  const ordina = (k: string) => { if (ordine === k) setDirezione(d => d === 'asc' ? 'desc' : 'asc'); else {setOrdine(k); setDirezione('asc');} };
+  const colonna = (k: string, label: string, align: 'left' | 'center' | 'right' = 'left') => <ColonnaOrdinabile attiva={ordine === k} direzione={direzione} onClick={() => ordina(k)} align={align}>{label}</ColonnaOrdinabile>;
 
   const saldi = useMemo(() => {
     const m = new Map<string, { vendite: number; residuo: number }>();
     for (const v of vendite.data ?? []) {
-      if (v.stato === 'annullata') continue;
       const x = m.get(v.cliente_id) ?? { vendite: 0, residuo: 0 };
       x.vendite += 1;
-      x.residuo += Number(v.residuo);
+      if (v.stato !== 'annullata') x.residuo += Number(v.residuo);
       m.set(v.cliente_id, x);
     }
     return m;
@@ -156,8 +168,17 @@ export function ClientiPage() {
 
   const t = testo.trim().toLowerCase();
   const cifre = t.replace(/\D/g, '');
-  const elenco = (clienti.data ?? []).filter((c) =>
-    !t || c.nome.toLowerCase().includes(t) || (c.citta ?? '').toLowerCase().includes(t) || (cifre.length >= 3 && (c.telefono ?? '').replace(/\D/g, '').includes(cifre)));
+  const cittaDisponibili = [...new Set((clienti.data ?? []).map(c => c.citta?.trim()).filter(Boolean) as string[])].sort(confronta);
+  const chiavi: Record<string, (c: Cliente) => string | number | null> = {
+    nome: c => c.nome, telefono: c => c.telefono, citta: c => c.citta,
+    vendite: c => saldi.get(c.id)?.vendite ?? 0, residuo: c => saldi.get(c.id)?.residuo ?? 0,
+  };
+  const elenco = (clienti.data ?? []).filter(c => {
+    const n = saldi.get(c.id)?.vendite ?? 0, r = saldi.get(c.id)?.residuo ?? 0;
+    return (!t || [c.nome, c.citta, c.email, c.indirizzo, c.cap, c.telefono, c.telefono2].some(x => (x ?? '').toLowerCase().includes(t)) || (cifre.length >= 3 && [c.telefono,c.telefono2].some(x => (x ?? '').replace(/\D/g, '').includes(cifre)))) &&
+      (!citta || c.citta === citta) && (!acquisti || (acquisti === 'si' ? n > 0 : n === 0)) &&
+      (!saldo || (saldo === 'si' ? r > 0 : r <= 0));
+  }).sort((a,b) => (direzione === 'asc' ? 1 : -1) * confronta((chiavi[ordine] ?? chiavi.nome)(a), (chiavi[ordine] ?? chiavi.nome)(b)));
 
   return (
     <div className="space-y-5">
@@ -169,8 +190,13 @@ export function ClientiPage() {
         </Card>
       )}
       <Card className="overflow-x-auto">
-        <div className="border-b p-3">
-          <Input placeholder="Cerca per nome, telefono o città…" value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Cerca cliente" className="max-w-sm" />
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <Input placeholder="Nome, telefono, città, indirizzo, email…" value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Cerca cliente" className="max-w-sm" />
+          <select aria-label="Filtra città" className={cn(SELECT_CLASSE,'w-40')} value={citta} onChange={e => setCitta(e.target.value)}><option value="">Tutte le città</option>{cittaDisponibili.map(c => <option key={c} value={c}>{c}</option>)}</select>
+          <select aria-label="Filtra acquisti" className={cn(SELECT_CLASSE,'w-40')} value={acquisti} onChange={e => setAcquisti(e.target.value)}><option value="">Tutti i clienti</option><option value="si">Con vendite</option><option value="no">Senza vendite</option></select>
+          <select aria-label="Filtra saldo" className={cn(SELECT_CLASSE,'w-40')} value={saldo} onChange={e => setSaldo(e.target.value)}><option value="">Tutti i saldi</option><option value="si">Da saldare</option><option value="no">Saldati</option></select>
+          <Button size="sm" variant="ghost" onClick={() => {setTesto('');setCitta('');setAcquisti('');setSaldo('');setOrdine('nome');setDirezione('asc');}}>Azzera filtri</Button>
+          <div className="flex w-full gap-2 sm:hidden"><select aria-label="Ordina clienti" className={SELECT_CLASSE} value={ordine} onChange={e => ordina(e.target.value)}>{[['nome','Nome'],['telefono','Telefono'],['citta','Città'],['vendite','Vendite'],['residuo','Da saldare']].map(([k,l]) => <option key={k} value={k}>{l}</option>)}</select><Button variant="outline" size="sm" onClick={() => ordina(ordine)}>{direzione === 'asc' ? '↑' : '↓'}</Button></div>
         </div>
         {/* Telefono: una riga a scheda per cliente */}
         <ul className="divide-y sm:hidden">
@@ -180,8 +206,9 @@ export function ClientiPage() {
               <li key={c.id} className="flex items-center gap-2 px-3 py-3">
                 <Link to={`/clienti/${c.id}`} className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{c.nome}</p>
-                  <p className="truncate text-xs text-muted-foreground">{[c.telefono, c.citta].filter(Boolean).join(' · ') || '—'} · {s?.vendite ?? 0} vendite</p>
+                  <p className="truncate text-xs text-muted-foreground">{[c.telefono, c.citta].filter(Boolean).join(' · ') || '—'}</p>
                 </Link>
+                <Link to={'/vendite?cliente=' + encodeURIComponent(c.id)} className="shrink-0 text-xs font-semibold text-primary underline">{s?.vendite ?? 0} vendite</Link>
                 {(s?.residuo ?? 0) > 0 && <span className="shrink-0 text-sm font-bold text-red-700">{euro(s?.residuo ?? 0)}</span>}
                 {puoEliminare && <EliminaCliente cliente={c} numeroVendite={s?.vendite ?? 0} compatto />}
               </li>
@@ -191,7 +218,7 @@ export function ClientiPage() {
         </ul>
         <table className="hidden w-full text-sm sm:table">
           <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <tr><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Telefono</th><th className="px-3 py-2">Città</th><th className="px-3 py-2 text-center">Vendite</th><th className="px-3 py-2 text-right">Da saldare</th>{puoEliminare && <th className="px-3 py-2" />}</tr>
+            <tr>{colonna('nome', 'Nome')}{colonna('telefono', 'Telefono')}{colonna('citta', 'Città')}{colonna('vendite', 'Vendite', 'center')}{colonna('residuo', 'Da saldare', 'right')}{puoEliminare && <th className="px-3 py-2" />}</tr>
           </thead>
           <tbody>
             {elenco.map((c) => {
@@ -201,7 +228,7 @@ export function ClientiPage() {
                   <td className="px-3 py-2 font-medium"><Link to={`/clienti/${c.id}`} className="underline-offset-2 hover:underline">{c.nome}</Link></td>
                   <td className="px-3 py-2">{c.telefono}</td>
                   <td className="px-3 py-2">{c.citta}</td>
-                  <td className="px-3 py-2 text-center">{s?.vendite ?? 0}</td>
+                  <td className="px-3 py-2 text-center"><Link to={'/vendite?cliente=' + encodeURIComponent(c.id)} className="font-semibold text-primary underline-offset-2 hover:underline" aria-label={`Apri ${s?.vendite ?? 0} vendite di ${c.nome}`}>{s?.vendite ?? 0}</Link></td>
                   <td className={cn('px-3 py-2 text-right font-semibold', (s?.residuo ?? 0) > 0 ? 'text-red-700' : 'text-muted-foreground')}>{euro(s?.residuo ?? 0)}</td>
                   {puoEliminare && <td className="px-2 py-1 text-right"><EliminaCliente cliente={c} numeroVendite={s?.vendite ?? 0} compatto /></td>}
                 </tr>
@@ -298,7 +325,7 @@ export function ClienteDettaglioPage() {
           <tbody>
             {sue.map((v) => (
               <tr key={v.id} className="border-b">
-                <td className="px-3 py-2 font-mono font-semibold"><Link to={`/vendite/${v.id}`} className="underline-offset-2 hover:underline">{v.numero}</Link></td>
+                <td className="px-3 py-2 font-mono font-semibold"><Link to={`/vendite/${v.id}`} state={{ ritornoVendite: `/clienti/${c.id}` }} className="underline-offset-2 hover:underline">{v.numero}</Link></td>
                 <td className="px-3 py-2">{dataBreve(v.data)}</td>
                 <td className="px-3 py-2"><SedeBadge nome={v.sede_nome} /></td>
                 <td className="px-3 py-2"><StatoBadge stato={v.stato} /></td>
