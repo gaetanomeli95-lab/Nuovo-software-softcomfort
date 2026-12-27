@@ -20,6 +20,15 @@ export function CopiaRiservaCard() {
     },
   });
 
+  const notturna = useQuery({
+    queryKey: ['ultima-copia-notturna'],
+    queryFn: async () => {
+      const { data, error } = await db().rpc('ultima_copia_notturna');
+      if (error) throw error;
+      return data ? new Date(data as string).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : null;
+    },
+  });
+
   async function scarica() {
     setAvanzamento('Preparazione…');
     try {
@@ -51,7 +60,8 @@ export function CopiaRiservaCard() {
         PC o una chiavetta che restano in negozio: se un giorno succedesse qualcosa al server, i dati sono lì.
         Ogni lunedì arriva un promemoria su Telegram.
       </p>
-      <p>Ultima copia: <b>{ultima.data ?? (ultima.isLoading ? '…' : 'mai fatta')}</b></p>
+      <p>Copia automatica di stanotte (sul server, ultime 7 notti): <b>{notturna.data ?? (notturna.isLoading ? '…' : 'non ancora fatta')}</b></p>
+      <p>Ultima copia scaricata: <b>{ultima.data ?? (ultima.isLoading ? '…' : 'mai fatta')}</b></p>
       <Button onClick={() => void scarica()} disabled={avanzamento !== null}>
         {avanzamento ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <DownloadCloud className="mr-1.5 h-4 w-4" />}
         {avanzamento ?? 'Scarica copia di riserva'}

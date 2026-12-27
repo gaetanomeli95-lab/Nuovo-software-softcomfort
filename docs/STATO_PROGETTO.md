@@ -1,6 +1,6 @@
 # Stato del progetto — da dove ripartire
 
-Ultimo aggiornamento: **20 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
+Ultimo aggiornamento: **27 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
 
 ## In due righe
 
@@ -9,11 +9,18 @@ Ultimo aggiornamento: **20 dicembre 2026**. Aggiorna questo file alla fine di og
 si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
 collegamento delle schermate.
 
-## Copia di riserva (27/12/2026)
+## Accesso e copie (27/12/2026)
 
-- Il file scaricato ora comprende anche `vendita_note` e legge le tabelle in ordine fisso. Una prova fallisce se si
-  aggiunge una tabella al database senza metterla nella copia.
-- Aperto: backup automatico notturno (o Supabase Pro) prima dei dati veri; prova di ripristino mai fatta.
+- **Livello 3: codice dal telefono una volta per dispositivo.** Dopo il codice il dispositivo viene ricordato
+  (`private.dispositivi_fidati`, solo l'impronta del segreto) e poi basta la password; scade dopo 90 giorni senza uso.
+  Senza codice il database lo tratta come livello 2 (`private.livello()`, `mio_livello()` usato anche dalle Edge
+  Functions). "Azzera codice telefono" e "Reimposta password" dimenticano i dispositivi. File: `src/nuovo/auth/dispositivo.ts`.
+- **Copia notturna** nel database (`private.copie_notturne`, ultime 7 notti, ore 2:17 UTC): protegge dagli errori,
+  NON dalla perdita del progetto Supabase; non comprende registro modifiche e file allegati. Le prove verificano che si
+  ripristini identica. Il ripristino si fa a mano con `jsonb_populate_recordset`.
+- **Copia scaricata** (ZIP): comprende anche `vendita_note`. È l'unica fuori da Supabase finché non c'è il piano Pro.
+- Aperto: Partita IVA in `src/config/company.ts`; cancellare i dati di prova il giorno prima della partenza;
+  Supabase Pro; repository privato; password del database.
 
 ## Feedback operativo Bagheria (20/12/2026)
 
@@ -47,9 +54,7 @@ Su richiesta del titolare: cancellati vendite, righe, acconti, clienti, aziende,
 modifiche, coda Telegram e contatori (la numerazione riparte da 0001). Restano i 4 account, le 2 sedi e il
 collegamento Telegram di Ester. Le aziende eliminando i livelli 2/3 ora possono cancellarle se non usate.
 
-## Sicurezza (aggiornata il 20/12/2026)
-
-- Su richiesta del titolare, dal 20/12 l'accesso al gestionale di livello 3 non richiede più Authenticator. Rimangono obbligatori l'accesso con credenziali valide, un profilo attivo e il controllo del livello lato database e Edge Functions. Il livello 3 conserva tutti i permessi amministrativi; livelli 1 e 2 restano limitati. Autenticazione in due passaggi consigliata sugli account dei servizi infrastrutturali. È importante usare password uniche e robuste.
+## Sicurezza
 
 - **Avvisi Telegram di sicurezza** (sempre, chiunque sia): nuovo account, attivato/disattivato, livello cambiato,
   password reimpostata.

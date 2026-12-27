@@ -299,13 +299,73 @@ do $$ begin
   end;
 end $$;
 
+\echo '--- Livello 3 con sola password da un dispositivo nuovo: vale come livello 2'
+select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
+select set_config('request.jwt.claims', '{"aal":"aal1","session_id":"s-nuova"}', false);
+do $$ begin
+  assert private.livello() = 2 and public.mio_livello() = 2, 'livello 3 con sola password deve valere 2';
+  assert (select count(*) from public.registro_modifiche) = 0, 'registro nascosto';
+  assert not public.riconosci_dispositivo('segreto inventato'), 'segreto falso accettato';
+  begin perform public.conferma_acconto((select id from public.acconti limit 1)); raise exception 'DOVEVA FALLIRE: incasso senza codice';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ricorda_dispositivo('PC'); raise exception 'DOVEVA FALLIRE: dispositivo ricordato senza codice';
+  exception when insufficient_privilege then null; end;
+  begin perform public.dimentica_dispositivi(auth.uid()); raise exception 'DOVEVA FALLIRE: funzione riservata al server';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+\echo '--- Dispositivo ricordato: poi basta la password, ma solo per quella persona e su quella sessione'
+select set_config('request.jwt.claims', '{"aal":"aal2","session_id":"s-codice"}', false);
+do $$ declare segreto text; begin
+  assert private.livello() = 3, 'con il codice il livello 3 è pieno';
+  segreto := public.ricorda_dispositivo('PC ufficio');
+  perform set_config('request.jwt.claims', '{"aal":"aal1","session_id":"s-altra"}', false);
+  perform set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000001', false);
+  assert not public.riconosci_dispositivo(segreto), 'il segreto di Ester non vale per un altro utente';
+  assert private.livello() = 1, 'il livello 1 resta 1';
+  perform set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
+  assert private.livello() = 2, 'prima del riconoscimento vale 2';
+  assert public.riconosci_dispositivo(segreto), 'dispositivo non riconosciuto';
+  assert private.livello() = 3, 'dispositivo riconosciuto: livello 3';
+  perform set_config('request.jwt.claims', '{"aal":"aal1","session_id":"s-terza"}', false);
+  assert private.livello() = 2, 'un''altra sessione non eredita la fiducia';
+end $$;
+reset role;
+do $$ begin
+  update private.dispositivi_fidati set ultimo_uso = now() - interval '91 days';
+  perform set_config('request.jwt.claims', '{"aal":"aal1","session_id":"s-altra"}', false);
+  assert private.livello() = 2, 'dispositivo scaduto dopo 90 giorni';
+  update private.dispositivi_fidati set ultimo_uso = now();
+  assert private.livello() = 3, 'dispositivo valido';
+  perform public.dimentica_dispositivi('11111111-0000-0000-0000-000000000004');
+  assert private.livello() = 2, 'dopo l''azzeramento serve di nuovo il codice';
+end $$;
+
+\echo '--- Copia notturna: comprende tutto e si può ripristinare identica'
+do $$ declare t text; diverse integer; copia jsonb; begin
+  perform private.copia_notturna(); perform private.copia_notturna();
+  assert (select count(*) from private.copie_notturne) = 1, 'una sola copia al giorno';
+  select dati into copia from private.copie_notturne;
+  for t in select tablename from pg_tables where schemaname = 'public'
+           and tablename not in ('notifiche','notifiche_lette','registro_modifiche') and tablename not like '\_%' loop
+    assert copia ? t, 'tabella fuori dalla copia notturna: ' || t;
+    execute format('select count(*) from ((table public.%1$I except select * from jsonb_populate_recordset(null::public.%1$I, $1)) union all (select * from jsonb_populate_recordset(null::public.%1$I, $1) except table public.%1$I)) x', t)
+      into diverse using copia -> t;
+    assert diverse = 0, 'ripristino diverso dall''originale: ' || t;
+  end loop;
+  insert into private.copie_notturne (giorno, dati) select current_date - n, '{}' from generate_series(1, 9) n;
+  perform private.copia_notturna();
+  assert (select count(*) from private.copie_notturne) = 7, 'si tengono 7 notti';
+end $$;
+set role authenticated;
+
 \echo '--- Livello 3 (Ester): conferma, correzione con registro, annullamento'
 select set_config('request.jwt.claim.sub', '11111111-0000-0000-0000-000000000004', false);
-select set_config('request.jwt.claims', '{"aal":"aal1"}', false);
+select set_config('request.jwt.claims', '{"aal":"aal2","session_id":"s-codice"}', false);
 do $$ begin
-  assert private.livello() = 3, 'account attivo di livello 3 con password mantiene il livello 3';
   perform public.registra_copia_riserva();
   assert public.ultima_copia_riserva() like '%Ester%', 'ultima copia registrata';
+  assert public.ultima_copia_notturna() is not null, 'ultima copia notturna';
 end $$;
 do $$
 declare
@@ -478,6 +538,7 @@ begin
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub','11111111-0000-0000-0000-000000000004',false);
+select set_config('request.jwt.claims','{"aal":"aal2","session_id":"s-codice"}',false);
 set role authenticated;
 do $$
 declare v uuid; numero_v text; prima integer; riga uuid; stato_in text;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { Loader2, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,12 +8,13 @@ import { db } from '@/nuovo/supabase';
 import { Cornice, Errore } from './SchermateAccesso';
 import { useSessione } from './Sessione';
 import { qrSicuro } from './qr';
+import { ricordaDispositivo } from './dispositivo';
 
 /**
  * Verifica in due passaggi per il livello 3 (amministrazione).
  * Dopo la password serve il codice di 6 cifre che cambia ogni 30 secondi
  * nell'app del telefono (Google Authenticator, Microsoft Authenticator o l'app Password dell'iPhone).
- * Il database tratta come livello 2 chi è entrato solo con la password.
+ * Su un dispositivo già ricordato basta la password; altrimenti il database tratta come livello 2 chi non ha messo il codice.
  */
 
 function CampoCodice({ valore, onChange }: { valore: string; onChange: (v: string) => void }) {
@@ -34,6 +36,18 @@ function CampoCodice({ valore, onChange }: { valore: string; onChange: (v: strin
   );
 }
 
+function Ricorda({ valore, onChange }: { valore: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" className="mt-0.5 h-4 w-4" checked={valore} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        Non chiedere più il codice su questo dispositivo
+        <span className="block text-xs text-muted-foreground">Togli la spunta se il PC lo usano anche altri.</span>
+      </span>
+    </label>
+  );
+}
+
 function messaggio(e: unknown): string {
   const testo = e instanceof Error ? e.message.toLowerCase() : '';
   if (testo.includes('invalid') || testo.includes('code')) return 'Codice sbagliato o scaduto. Scrivi quello che vedi adesso nell’app.';
@@ -45,6 +59,7 @@ export function AttivaVerificaPage() {
   const { esci } = useSessione();
   const [fattore, setFattore] = useState<{ id: string; qr: string; segreto: string } | null>(null);
   const [codice, setCodice] = useState('');
+  const [ricorda, setRicorda] = useState(true);
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
   const avviato = useRef(false);
@@ -80,6 +95,7 @@ export function AttivaVerificaPage() {
     try {
       const { error } = await db().auth.mfa.challengeAndVerify({ factorId: fattore.id, code: codice });
       if (error) throw error;
+      if (ricorda) await ricordaDispositivo().catch(() => toast.error('Accesso riuscito, ma questo dispositivo non è stato ricordato.'));
       // La sessione passa a "aal2": il gestionale si apre da solo.
     } catch (err) {
       setErrore(messaggio(err));
@@ -92,7 +108,7 @@ export function AttivaVerificaPage() {
   return (
     <Cornice
       titolo="Proteggi l’amministrazione"
-      descrizione="Il tuo account vede incassi e correzioni: oltre alla password serve un codice dal tuo telefono. Si fa una volta sola."
+      descrizione="Il tuo account vede incassi e correzioni: oltre alla password serve un codice dal tuo telefono. Si fa una volta sola per dispositivo."
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm">
@@ -117,6 +133,7 @@ export function AttivaVerificaPage() {
           </details>
         )}
         <CampoCodice valore={codice} onChange={setCodice} />
+        <Ricorda valore={ricorda} onChange={setRicorda} />
         <Errore testo={errore} />
         <Button type="submit" className="w-full" disabled={invio || !fattore || codice.length !== 6}>
           {invio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
@@ -133,6 +150,7 @@ export function AttivaVerificaPage() {
 export function CodiceVerificaPage() {
   const { esci } = useSessione();
   const [codice, setCodice] = useState('');
+  const [ricorda, setRicorda] = useState(true);
   const [errore, setErrore] = useState<string | null>(null);
   const [invio, setInvio] = useState(false);
 
@@ -148,6 +166,7 @@ export function CodiceVerificaPage() {
       if (!fattore) throw new Error('nessun telefono collegato');
       const { error } = await db().auth.mfa.challengeAndVerify({ factorId: fattore.id, code: codice });
       if (error) throw error;
+      if (ricorda) await ricordaDispositivo().catch(() => toast.error('Accesso riuscito, ma questo dispositivo non è stato ricordato.'));
     } catch (err) {
       setErrore(messaggio(err));
       setCodice('');
@@ -160,6 +179,7 @@ export function CodiceVerificaPage() {
     <Cornice titolo="Codice dal telefono" descrizione="Apri l’app dei codici sul telefono e scrivi le 6 cifre di Soft Comfort.">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <CampoCodice valore={codice} onChange={setCodice} />
+        <Ricorda valore={ricorda} onChange={setRicorda} />
         <Errore testo={errore} />
         <Button type="submit" className="w-full" disabled={invio || codice.length !== 6}>
           {invio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Smartphone className="mr-2 h-4 w-4" />}

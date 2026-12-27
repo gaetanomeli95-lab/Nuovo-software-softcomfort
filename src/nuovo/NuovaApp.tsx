@@ -1,3 +1,4 @@
+import { AttivaVerificaPage, CodiceVerificaPage } from '@/nuovo/auth/VerificaDuePassaggi';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -47,6 +48,8 @@ function Instradamento() {
   if (stato === 'cambio_password') return <CambioPasswordPage />;
   if (stato === 'non_attivo') return <AccountNonAttivoPage />;
   if (stato === 'errore') return <ErroreProfiloPage />;
+  if (stato === 'attiva_verifica') return <AttivaVerificaPage />;
+  if (stato === 'codice_verifica') return <CodiceVerificaPage />;
 
   const PAGINE_PRONTE: Record<string, ReactNode> = {
     '/utenti': <UtentiPage />,
