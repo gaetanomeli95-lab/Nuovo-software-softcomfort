@@ -30,15 +30,15 @@ async function telegram(metodo: string, corpo?: unknown) {
   return r.json();
 }
 
-/** Utente autenticato, attivo e di livello 3? */
+/** Utente di livello 3, entrato con il codice dal telefono o da un dispositivo ricordato? Lo decide il database. */
 async function amministratore(req: Request): Promise<string | null> {
   const chiamante = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   });
   const { data } = await chiamante.auth.getUser();
   if (!data.user) return null;
-  const { data: p } = await admin.from('profili').select('livello, attivo').eq('id', data.user.id).maybeSingle();
-  return p?.attivo && p.livello === 3 ? data.user.id : null;
+  const { data: livello } = await chiamante.rpc('mio_livello');
+  return livello === 3 ? data.user.id : null;
 }
 
 Deno.serve(async (req) => {

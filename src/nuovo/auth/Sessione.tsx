@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/nuovo/supabase';
 import { emailDaIdentificativo, identificativoDaEmail } from '@/nuovo/identita';
 import type { Livello } from '@/nuovo/livelli';
+import { chiaveSessione, riconosciDispositivo } from './dispositivo';
 
 export interface Profilo {
   id: string;
@@ -31,6 +32,10 @@ export type StatoSessione =
   | 'non_attivo'
   /** Il profilo non si è potuto leggere (rete o permessi): non è la stessa cosa di "non attivo". */
   | 'errore'
+  /** Livello 3: deve ancora attivare la verifica in due passaggi (codice dal telefono). */
+  | 'attiva_verifica'
+  /** Livello 3: ha la verifica attiva, deve scrivere il codice di adesso. */
+  | 'codice_verifica'
   | 'attivo';
 
 interface SessioneCtx {
@@ -91,9 +96,24 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
   const caricandoProfilo = Boolean(utenteId) && profiloQuery.isPending;
   const profiloInErrore = Boolean(utenteId) && profiloQuery.isError;
 
+  // Livello 3: codice dal telefono ("aal2") oppure dispositivo già ricordato. Il database lo pretende comunque.
+  const servonoDuePassaggi = profilo?.attivo === true && profilo.livello === 3;
+  const garanziaQuery = useQuery({
+    queryKey: ['garanzia-accesso', utenteId, chiaveSessione(session?.access_token)],
+    queryFn: async () => {
+      const { data, error } = await db().auth.mfa.getAuthenticatorAssuranceLevel();
+      if (error) throw error;
+      if (data.currentLevel === 'aal2' || (await riconosciDispositivo(utenteId!))) return 'ok' as const;
+      return data.nextLevel === 'aal2' ? ('codice_verifica' as const) : ('attiva_verifica' as const);
+    },
+    enabled: servonoDuePassaggi && Boolean(session),
+    staleTime: Infinity,
+  });
+
   const caricaProfilo = useCallback(async () => {
     await profiloQuery.refetch();
-  }, [profiloQuery]);
+    await qc.invalidateQueries({ queryKey: ['garanzia-accesso'] });
+  }, [profiloQuery, qc]);
 
   const accedi = useCallback(async (identificativo: string, password: string) => {
     const { error } = await db().auth.signInWithPassword({
@@ -126,8 +146,13 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
     if (caricandoProfilo && !profilo) return 'caricamento';
     if (profiloInErrore) return 'errore';
     if (!profilo || !profilo.attivo) return 'non_attivo';
+    if (servonoDuePassaggi) {
+      if (garanziaQuery.isPending) return 'caricamento';
+      if (garanziaQuery.isError) return 'errore';
+      if (garanziaQuery.data !== 'ok') return garanziaQuery.data;
+    }
     return 'attivo';
-  }, [session, profilo, caricandoProfilo, profiloInErrore]);
+  }, [session, profilo, caricandoProfilo, profiloInErrore, servonoDuePassaggi, garanziaQuery.isPending, garanziaQuery.isError, garanziaQuery.data]);
 
   const value = useMemo<SessioneCtx>(
     () => ({
