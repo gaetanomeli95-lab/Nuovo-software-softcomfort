@@ -9,6 +9,12 @@ Ultimo aggiornamento: **20 dicembre 2026**. Aggiorna questo file alla fine di og
 si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
 collegamento delle schermate.
 
+## Copia di riserva (27/12/2026)
+
+- Il file scaricato ora comprende anche `vendita_note` e legge le tabelle in ordine fisso. Una prova fallisce se si
+  aggiunge una tabella al database senza metterla nella copia.
+- Aperto: backup automatico notturno (o Supabase Pro) prima dei dati veri; prova di ripristino mai fatta.
+
 ## Feedback operativo Bagheria (20/12/2026)
 
 - Nuova vendita: piano obbligatorio (anche Terra), autoscala sì/no obbligatoria; suggerimenti articoli simili in magazzino con quantità, posizione e scelta esplicita.

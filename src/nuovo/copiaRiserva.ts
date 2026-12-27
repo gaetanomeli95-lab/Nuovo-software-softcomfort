@@ -6,9 +6,9 @@ import { db } from '@/nuovo/supabase';
  * ripristinare) + le principali in CSV (apribili con Excel) + tutti gli allegati.
  * Non dipende da Supabase: se un giorno il server avesse un problema, i dati sono qui.
  */
-const TABELLE = [
+export const TABELLE = [
   'sedi', 'profili', 'clienti', 'aziende', 'articoli', 'articoli_costi',
-  'vendite', 'vendita_righe', 'acconti', 'vendita_allegati', 'registro_modifiche',
+  'vendite', 'vendita_righe', 'acconti', 'vendita_note', 'vendita_allegati', 'registro_modifiche',
 ] as const;
 
 const CSV: Record<string, string> = {
@@ -22,8 +22,10 @@ type Riga = Record<string, unknown>;
 async function leggiTutto(tabella: string): Promise<Riga[]> {
   const pagina = 1000;
   const righe: Riga[] = [];
+  // Ordine fisso: senza, leggendo a pagine oltre le 1000 righe qualcuna può saltare o ripetersi.
+  const chiave = tabella === 'articoli_costi' ? 'articolo_id' : 'id';
   for (let da = 0; ; da += pagina) {
-    const { data, error } = await db().from(tabella).select('*').range(da, da + pagina - 1);
+    const { data, error } = await db().from(tabella).select('*').order(chiave).range(da, da + pagina - 1);
     if (error) throw new Error(`Lettura di ${tabella} non riuscita`);
     righe.push(...((data ?? []) as Riga[]));
     if (!data || data.length < pagina) return righe;
