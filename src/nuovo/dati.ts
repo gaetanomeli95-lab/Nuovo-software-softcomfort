@@ -71,6 +71,41 @@ export function useArticoli() {
   });
 }
 
+/** Merce messa a riferimento di un cliente dal magazzino, prima della vendita. */
+export interface Impegno {
+  id: string;
+  articolo_id: string;
+  cliente_id: string;
+  quantita: number;
+  nota: string | null;
+  created_at: string;
+  clienti: { nome: string; telefono: string | null } | null;
+  profili: { nome: string } | null;
+}
+
+export function useImpegni() {
+  return useQuery({
+    queryKey: ['impegni'],
+    queryFn: async () => {
+      const { data, error } = await db()
+        .from('impegni')
+        .select('id, articolo_id, cliente_id, quantita, nota, created_at, clienti(nome, telefono), profili(nome)')
+        .eq('stato', 'attivo')
+        .order('created_at');
+      if (error) throw error;
+      return data as unknown as Impegno[];
+    },
+  });
+}
+
+/** Gli articoli come li vede un cliente: ai pezzi liberi si aggiungono quelli già impegnati per lui. */
+export function articoliPerCliente(articoli: Articolo[], impegni: Impegno[], clienteId: string | null): Articolo[] {
+  if (!clienteId) return articoli;
+  const suoi = new Map<string, number>();
+  for (const i of impegni) if (i.cliente_id === clienteId) suoi.set(i.articolo_id, (suoi.get(i.articolo_id) ?? 0) + i.quantita);
+  return suoi.size ? articoli.map((a) => (suoi.has(a.id) ? { ...a, quantita: a.quantita + suoi.get(a.id)! } : a)) : articoli;
+}
+
 /** Messaggio leggibile per gli errori del database (doppioni, permessi, controlli). */
 export function messaggioErrore(e: unknown, predefinito = 'Operazione non riuscita'): string {
   const err = e as { code?: string; message?: string } | null;

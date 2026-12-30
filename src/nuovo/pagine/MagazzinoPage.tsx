@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Minus, Package, Plus, Trash2 } from 'lucide-react';
+import { BookmarkCheck, Minus, Package, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,14 +11,17 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { cn } from '@/lib/utils';
 import { db } from '@/nuovo/supabase';
 import { SceltaAzienda } from '@/nuovo/SceltaAzienda';
+import { ImpegnaArticolo, ModificaArticolo } from './ArticoloFinestre';
 import { useSessione } from '@/nuovo/auth/Sessione';
 import {
   SELECT_CLASSE,
   messaggioErrore,
   useArticoli,
   useAziende,
+  useImpegni,
   useSedi,
   type Articolo,
+  type Impegno,
   type Ubicazione,
 } from '@/nuovo/dati';
 
@@ -30,9 +33,13 @@ export function MagazzinoPage() {
   const qc = useQueryClient();
   const articoli = useArticoli();
   const aziende = useAziende();
+  const impegni = useImpegni();
   const sedi = useSedi();
   const [ubicazione, setUbicazione] = useState<Ubicazione>('magazzino');
   const [filtro, setFiltro] = useState('');
+  const [soloImpegnati, setSoloImpegnati] = useState(false);
+  const [inModifica, setInModifica] = useState<Articolo | null>(null);
+  const [daImpegnare, setDaImpegnare] = useState<Articolo | null>(null);
   const [nuovo, setNuovo] = useState(VUOTO);
 
   const costi = useQuery({
@@ -47,6 +54,12 @@ export function MagazzinoPage() {
 
   const nomeAzienda = useMemo(() => new Map((aziende.data ?? []).map((a) => [a.id, a.nome])), [aziende.data]);
   const nomeSede = useMemo(() => new Map((sedi.data ?? []).map((s) => [s.id, s.nome])), [sedi.data]);
+
+  const impegniArticolo = useMemo(() => {
+    const m = new Map<string, Impegno[]>();
+    for (const i of impegni.data ?? []) m.set(i.articolo_id, [...(m.get(i.articolo_id) ?? []), i]);
+    return m;
+  }, [impegni.data]);
 
   const ricarica = () => void qc.invalidateQueries({ queryKey: ['articoli'] });
 
@@ -93,6 +106,19 @@ export function MagazzinoPage() {
     },
   });
 
+  const libera = useMutation({
+    mutationFn: async (i: Impegno) => {
+      const { error } = await db().rpc('libera_impegno', { impegno: i.id });
+      if (error) throw error;
+    },
+    onSuccess: () => toast.success('Impegno tolto: la merce è di nuovo disponibile'),
+    onError: (e) => toast.error(messaggioErrore(e)),
+    onSettled: () => {
+      ricarica();
+      void qc.invalidateQueries({ queryKey: ['impegni'] });
+    },
+  });
+
   const salvaCosto = useMutation({
     mutationFn: async ({ id, prezzo }: { id: string; prezzo: number | null }) => {
       const { error } = await db().from('articoli_costi').upsert({ articolo_id: id, prezzo_acquisto: prezzo });
@@ -111,13 +137,16 @@ export function MagazzinoPage() {
   }
 
   const testo = filtro.trim().toLowerCase();
+  const quiImpegnati = (articoli.data ?? []).filter((a) => a.ubicazione === ubicazione && impegniArticolo.has(a.id)).length;
   const elenco = (articoli.data ?? []).filter(
     (a) =>
       a.ubicazione === ubicazione &&
+      (!soloImpegnati || quiImpegnati === 0 || impegniArticolo.has(a.id)) &&
       (!testo ||
         a.descrizione.toLowerCase().includes(testo) ||
         (a.codice ?? '').toLowerCase().includes(testo) ||
-        (nomeAzienda.get(a.azienda_id ?? '') ?? '').toLowerCase().includes(testo)),
+        (nomeAzienda.get(a.azienda_id ?? '') ?? '').toLowerCase().includes(testo) ||
+        (impegniArticolo.get(a.id) ?? []).some((i) => (i.clienti?.nome ?? '').toLowerCase().includes(testo))),
   );
 
 
@@ -154,6 +183,7 @@ export function MagazzinoPage() {
                     step="0.01"
                     aria-label={`Prezzo di ${a.descrizione}`}
                     defaultValue={a.prezzo_vendita ?? ''}
+                    key={`${a.id}-${a.prezzo_vendita ?? ''}`}
                     className="h-8 w-28"
                     onBlur={(e) => {
                       const v = e.target.value === '' ? null : Number(e.target.value);
@@ -191,8 +221,39 @@ export function MagazzinoPage() {
                   />
   );
 
+  const etichetteImpegno = (a: Articolo) =>
+    (impegniArticolo.get(a.id) ?? []).map((i) => (
+      <div key={i.id} className="mt-1 flex w-fit items-center gap-1.5 sm:min-w-56 rounded-md border border-amber-400 bg-amber-100 py-0.5 pl-2 pr-1 text-xs text-amber-900">
+        <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
+        <span>
+          <b>{i.quantita} {i.quantita === 1 ? 'impegnato' : 'impegnati'} per {i.clienti?.nome ?? 'cliente'}</b>
+          {` · dal ${new Date(i.created_at).toLocaleDateString('it-IT')}`}{i.profili && ` (${i.profili.nome})`}{i.nota && ` · ${i.nota}`}
+        </span>
+        <ConfirmDialog
+          trigger={<button type="button" className="rounded p-1 hover:bg-amber-200" aria-label={`Togli l'impegno per ${i.clienti?.nome ?? 'il cliente'}`}><X className="h-3.5 w-3.5" /></button>}
+          title="Togliere l’impegno?"
+          description={`${i.quantita} × “${a.descrizione}” non sarà più riservato a ${i.clienti?.nome ?? 'questo cliente'} e tornerà disponibile per tutti.`}
+          confirmLabel="Togli impegno"
+          onConfirm={() => libera.mutateAsync(i).catch(() => undefined)}
+        />
+      </div>
+    ));
+  const azioni = (a: Articolo) => (
+    <div className="flex items-center justify-end gap-1.5">
+      <Button variant="outline" size="sm" className="h-8" onClick={() => setInModifica(a)} aria-label={`Modifica ${a.descrizione}`}>
+        <Pencil className="mr-1.5 h-3.5 w-3.5" /> Modifica
+      </Button>
+      <Button variant="outline" size="sm" className="h-8 border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100" disabled={a.quantita === 0} onClick={() => setDaImpegnare(a)} aria-label={`Impegna ${a.descrizione} per un cliente`}>
+        <BookmarkCheck className="mr-1.5 h-3.5 w-3.5" /> Impegna
+      </Button>
+      {togli(a)}
+    </div>
+  );
+
   return (
     <div className="space-y-5">
+      {inModifica && <ModificaArticolo articolo={inModifica} onChiudi={() => setInModifica(null)} />}
+      {daImpegnare && <ImpegnaArticolo articolo={daImpegnare} onChiudi={() => setDaImpegnare(null)} />}
       <PageHeader title="Magazzino ed expo" description="La merce si scala da sola quando viene venduta e torna disponibile se la vendita viene annullata." />
 
       <div className="flex gap-2" role="tablist">
@@ -255,26 +316,33 @@ export function MagazzinoPage() {
       </Card>
 
       <Card className="overflow-x-auto">
-        <div className="border-b p-3">
-          <Input placeholder="Cerca per descrizione, codice o azienda…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Cerca articolo" className="max-w-sm" />
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <Input placeholder="Cerca articolo, codice, azienda o cliente…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Cerca articolo" className="max-w-sm" />
+          {quiImpegnati > 0 && (
+            <Button size="sm" variant="outline" aria-pressed={soloImpegnati} onClick={() => setSoloImpegnati((v) => !v)}
+              className={cn('border-amber-400 text-amber-900 hover:bg-amber-100', soloImpegnati ? 'bg-amber-200' : 'bg-amber-50')}>
+              <BookmarkCheck className="mr-1.5 h-4 w-4" /> {soloImpegnati ? 'Mostra tutti' : `Solo impegnati (${quiImpegnati})`}
+            </Button>
+          )}
         </div>
         <ul className="divide-y sm:hidden">
           {elenco.map((a) => (
-            <li key={a.id} className="space-y-2 px-3 py-3">
+            <li key={a.id} className={cn('space-y-2 px-3 py-3', impegniArticolo.has(a.id) && 'bg-amber-50')}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{a.descrizione}</p>
                   <p className="text-xs text-muted-foreground">
                     {[a.codice, nomeAzienda.get(a.azienda_id ?? '') ?? 'azienda mancante', ubicazione === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione].filter(Boolean).join(' · ')}
                   </p>
+                  {etichetteImpegno(a)}
                 </div>
-                {togli(a)}
               </div>
               <div className="flex flex-wrap items-end gap-3">
                 <div><p className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Disponibili</p>{quantita(a)}</div>
                 <div><p className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Prezzo vendita</p>{prezzo(a)}</div>
                 {vedeCosti && <div><p className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Acquisto</p>{costo(a)}</div>}
               </div>
+              {azioni(a)}
             </li>
           ))}
           {articoli.data && elenco.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">Nessun articolo.</li>}
@@ -294,9 +362,9 @@ export function MagazzinoPage() {
           </thead>
           <tbody>
             {elenco.map((a) => (
-              <tr key={a.id} className="border-b">
+              <tr key={a.id} className={cn('border-b', impegniArticolo.has(a.id) && 'bg-amber-50')}>
                 <td className="px-3 py-1.5 font-mono text-xs">{a.codice}</td>
-                <td className="px-3 py-1.5 font-medium">{a.descrizione}</td>
+                <td className="px-3 py-1.5 font-medium">{a.descrizione}{etichetteImpegno(a)}</td>
                 <td className="px-3 py-1.5">{nomeAzienda.get(a.azienda_id ?? '') ?? <span className="text-destructive">manca</span>}</td>
                 <td className="px-3 py-1.5">{ubicazione === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione}</td>
                 <td className="px-3 py-1.5">
@@ -311,7 +379,7 @@ export function MagazzinoPage() {
                   </td>
                 )}
                 <td className="px-3 py-1.5 text-right">
-                  {togli(a)}
+                  {azioni(a)}
                 </td>
               </tr>
             ))}

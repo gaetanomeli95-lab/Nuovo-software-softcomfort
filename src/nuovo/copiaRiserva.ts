@@ -8,7 +8,7 @@ import { db } from '@/nuovo/supabase';
  */
 export const TABELLE = [
   'sedi', 'profili', 'clienti', 'aziende', 'articoli', 'articoli_costi',
-  'vendite', 'vendita_righe', 'acconti', 'vendita_note', 'vendita_allegati', 'registro_modifiche',
+  'vendite', 'vendita_righe', 'acconti', 'vendita_note', 'vendita_allegati', 'impegni', 'registro_modifiche',
 ] as const;
 
 const CSV: Record<string, string> = {

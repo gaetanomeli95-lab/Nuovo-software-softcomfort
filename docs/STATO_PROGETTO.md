@@ -1,6 +1,6 @@
 # Stato del progetto — da dove ripartire
 
-Ultimo aggiornamento: **27 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
+Ultimo aggiornamento: **30 dicembre 2026**. Aggiorna questo file alla fine di ogni sessione di lavoro.
 
 ## In due righe
 
@@ -8,6 +8,15 @@ Ultimo aggiornamento: **27 dicembre 2026**. Aggiorna questo file alla fine di og
 (vedi CLAUDE.md). Il vecchio gestionale era solo un riferimento: niente collegamento e niente dati da trasferire,
 si parte da zero col nuovo anno. Il database è progettato e provato; manca il progetto Supabase vero e il
 collegamento delle schermate.
+
+## Magazzino: modifica e merce impegnata (30/12/2026)
+
+- **ATTENZIONE: i dati in magazzino sono veri** (caricati da Tiziana, titolare: non cancellarli e non modificarli).
+- Ogni riga ha **Modifica** (tutti i campi; la quantità si corregge come differenza) e **Impegna** (livelli 2 e 3).
+- **Impegno** (`impegni`, migrazione `20261230130000_impegni_magazzino.sql`): i pezzi escono dai disponibili e restano
+  gialli con il nome del cliente; `impegna_articolo`, `libera_impegno`. La vendita allo stesso cliente chiude l'impegno
+  da sola (`private.usa_impegni`, chiamata da `giacenza_righe`). Articolo o cliente con impegni attivi non si tolgono.
+- Annullando una vendita la merce torna libera, non impegnata.
 
 ## Accesso e copie (27/12/2026)
 
@@ -19,7 +28,7 @@ collegamento delle schermate.
   NON dalla perdita del progetto Supabase; non comprende registro modifiche e file allegati. Le prove verificano che si
   ripristini identica. Il ripristino si fa a mano con `jsonb_populate_recordset`.
 - **Copia scaricata** (ZIP): comprende anche `vendita_note`. È l'unica fuori da Supabase finché non c'è il piano Pro.
-- Aperto: Partita IVA in `src/config/company.ts`; cancellare i dati di prova il giorno prima della partenza;
+- Aperto: Partita IVA in `src/config/company.ts`; NON azzerare i dati (il magazzino è vero; di prova restano solo 2 vendite del 20/12);
   Supabase Pro; repository privato; password del database.
 
 ## Feedback operativo Bagheria (20/12/2026)

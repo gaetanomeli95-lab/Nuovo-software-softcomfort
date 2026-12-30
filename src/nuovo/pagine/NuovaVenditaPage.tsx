@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Loader2, Package, Plus, ShoppingCart, Sofa, Trash2, UserPlus, X } from 'lucide-react';
+import { BookmarkCheck, Loader2, Package, Plus, ShoppingCart, Sofa, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,8 +16,8 @@ import { useSessione } from '@/nuovo/auth/Sessione';
 import { GraffettaSelezione } from '@/nuovo/allegati';
 import { caricaAllegati } from '@/nuovo/allegatiFile';
 import { cercaArticoliSimili, chiaveVerificaArticolo } from './articoliSimili';
-import { cercaClientiSimili } from '@/nuovo/clienti';
-import { SELECT_CLASSE, euro, messaggioErrore, useArticoli, useAziende, useSedi, type Articolo, type Azienda } from '@/nuovo/dati';
+import { SceltaCliente, type ClienteScelto } from '@/nuovo/SceltaCliente';
+import { SELECT_CLASSE, euro, messaggioErrore, articoliPerCliente, useArticoli, useAziende, useImpegni, useSedi, type Articolo, type Azienda, type Impegno } from '@/nuovo/dati';
 import {
   ETICHETTA_ORIGINE,
   numero,
@@ -28,16 +28,6 @@ import {
   type Origine,
   type RigaBozza,
 } from './venditaBozza';
-
-interface Cliente {
-  id: string;
-  nome: string;
-  telefono: string | null;
-  indirizzo: string | null;
-  citta: string | null;
-  piano: string | null;
-  ascensore: boolean | null;
-}
 
 const COLORE_ORIGINE: Record<Origine, string> = {
   magazzino: 'border-emerald-300 bg-emerald-50 text-emerald-800',
@@ -63,154 +53,11 @@ const METODI = [
 let contatore = 0;
 const nuovaChiave = () => `r${Date.now()}-${contatore++}`;
 
-function SceltaCliente({ cliente, onScelto }: { cliente: Cliente | null; onScelto: (c: Cliente | null) => void }) {
-  const [testo, setTesto] = useState('');
-  const [creazione, setCreazione] = useState(false);
-  const [nuovo, setNuovo] = useState({ nome: '', telefono: '', indirizzo: '', citta: '' });
-  const [simili, setSimili] = useState<Cliente[] | null>(null);
-  const qc = useQueryClient();
-
-  const ricerca = useQuery({
-    queryKey: ['clienti-ricerca', testo.trim()],
-    enabled: testo.trim().length >= 2 && !cliente,
-    queryFn: async () => {
-      const t = testo.trim().replace(/[%,()]/g, ' ');
-      const { data, error } = await db()
-        .from('clienti')
-        .select('id, nome, telefono, indirizzo, citta, piano, ascensore')
-        .or(`nome.ilike.%${t}%,telefono.ilike.%${t}%`)
-        .order('nome')
-        .limit(8);
-      if (error) throw error;
-      return data as Cliente[];
-    },
-  });
-
-  const crea = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await db()
-        .from('clienti')
-        .insert({
-          nome: nuovo.nome.trim(),
-          telefono: nuovo.telefono.trim() || null,
-          indirizzo: nuovo.indirizzo.trim() || null,
-          citta: nuovo.citta.trim() || null,
-        })
-        .select('id, nome, telefono, indirizzo, citta, piano, ascensore')
-        .single();
-      if (error) throw error;
-      return data as Cliente;
-    },
-    onSuccess: (c) => {
-      onScelto(c);
-      setCreazione(false);
-      void qc.invalidateQueries({ queryKey: ['clienti-ricerca'] });
-    },
-    onError: (e) => toast.error(messaggioErrore(e)),
-  });
-
-  if (cliente) {
-    return (
-      <div className="flex items-start justify-between gap-3 rounded-lg border bg-muted/40 p-3">
-        <div>
-          <p className="font-semibold">{cliente.nome}</p>
-          <p className="text-sm text-muted-foreground">
-            {[cliente.telefono, cliente.indirizzo, cliente.citta].filter(Boolean).join(' · ') || 'Nessun recapito'}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => onScelto(null)}>Cambia</Button>
-      </div>
-    );
-  }
-
-  if (creazione) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="cl-nome">Nome e cognome</Label>
-          <Input id="cl-nome" value={nuovo.nome} onChange={(e) => { setNuovo({ ...nuovo, nome: e.target.value }); setSimili(null); }} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="cl-tel">Telefono</Label>
-          <Input id="cl-tel" inputMode="tel" value={nuovo.telefono} onChange={(e) => { setNuovo({ ...nuovo, telefono: e.target.value }); setSimili(null); }} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="cl-citta">Città</Label>
-          <Input id="cl-citta" value={nuovo.citta} onChange={(e) => setNuovo({ ...nuovo, citta: e.target.value })} />
-        </div>
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="cl-ind">Indirizzo</Label>
-          <Input id="cl-ind" value={nuovo.indirizzo} onChange={(e) => setNuovo({ ...nuovo, indirizzo: e.target.value })} />
-        </div>
-        <div className="flex gap-2 sm:col-span-2">
-          {simili && simili.length > 0 && (
-            <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
-              <p className="font-semibold">Esiste già un cliente simile. È la stessa persona?</p>
-              {simili.map((c) => (
-                <div key={c.id} className="flex flex-wrap items-center gap-2">
-                  <b>{c.nome}</b> <span>{[c.telefono, c.citta].filter(Boolean).join(' · ')}</span>
-                  <Button size="sm" variant="outline" onClick={() => { onScelto(c); setCreazione(false); }}>Sì, usa questo</Button>
-                </div>
-              ))}
-              <Button size="sm" variant="ghost" onClick={() => crea.mutate()}>No, è un cliente diverso: crealo comunque</Button>
-            </div>
-          )}
-          <Button
-            onClick={async () => {
-              if (!nuovo.nome.trim()) return toast.error('Scrivi il nome del cliente');
-              if (simili === null) {
-                const trovati = await cercaClientiSimili(nuovo.nome, nuovo.telefono).catch(() => []);
-                if (trovati.length) return setSimili(trovati as Cliente[]);
-              }
-              crea.mutate();
-            }}
-            disabled={crea.isPending}
-          >
-            {crea.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salva cliente
-          </Button>
-          <Button variant="ghost" onClick={() => setCreazione(false)}>Annulla</Button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <Input
-        placeholder="Cerca per nome o telefono…"
-        value={testo}
-        onChange={(e) => setTesto(e.target.value)}
-        aria-label="Cerca cliente"
-      />
-      {ricerca.data && ricerca.data.length > 0 && (
-        <ul className="divide-y rounded-lg border">
-          {ricerca.data.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="w-full px-3 py-2 text-left hover:bg-muted" onClick={() => onScelto(c)}>
-                <span className="font-medium">{c.nome}</span>
-                <span className="ml-2 text-sm text-muted-foreground">{[c.telefono, c.citta].filter(Boolean).join(' · ')}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {ricerca.data && ricerca.data.length === 0 && <p className="text-sm text-muted-foreground">Nessun cliente trovato.</p>}
-      <Button
-        variant="outline"
-        onClick={() => {
-          setNuovo({ ...nuovo, nome: testo.trim() && !/^\+?[\d\s]+$/.test(testo) ? testo.trim() : '', telefono: /^\+?[\d\s]+$/.test(testo) ? testo.trim() : '' });
-          setCreazione(true);
-        }}
-      >
-        <UserPlus className="mr-2 h-4 w-4" /> Nuovo cliente
-      </Button>
-    </div>
-  );
-}
-
 function SceltaMerce({
   origine,
   articoli,
+  impegni,
+  clienteId,
   nomeAzienda,
   nomeSede,
   giaScelti,
@@ -218,6 +65,8 @@ function SceltaMerce({
 }: {
   origine: 'magazzino' | 'expo';
   articoli: Articolo[];
+  impegni: Impegno[];
+  clienteId: string | null;
   nomeAzienda: Map<string, string>;
   nomeSede: Map<string, string>;
   giaScelti: Set<string>;
@@ -226,7 +75,7 @@ function SceltaMerce({
   const [testo, setTesto] = useState('');
   const t = testo.trim().toLowerCase();
   const elenco = articoli
-    .filter((a) => a.ubicazione === origine && a.quantita > 0 && !giaScelti.has(a.id))
+    .filter((a) => a.ubicazione === origine && (a.quantita > 0 || impegni.some((i) => i.articolo_id === a.id)) && !giaScelti.has(a.id))
     .filter((a) => !t || a.descrizione.toLowerCase().includes(t) || (a.codice ?? '').toLowerCase().includes(t) || (nomeAzienda.get(a.azienda_id ?? '') ?? '').toLowerCase().includes(t))
     .slice(0, 12);
 
@@ -234,21 +83,30 @@ function SceltaMerce({
     <div className="space-y-2">
       <Input autoFocus placeholder={`Cerca ${origine === 'expo' ? 'in esposizione' : 'in magazzino'}…`} value={testo} onChange={(e) => setTesto(e.target.value)} aria-label="Cerca merce" />
       <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
-        {elenco.map((a) => (
-          <li key={a.id}>
-            <button type="button" className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted" onClick={() => onScelto(a)}>
-              <span>
-                <span className="font-medium">{a.descrizione}</span>
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {[a.codice, nomeAzienda.get(a.azienda_id ?? ''), origine === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione].filter(Boolean).join(' · ')}
+        {elenco.map((a) => {
+          const suoi = impegni.filter((i) => i.articolo_id === a.id);
+          const perLui = suoi.some((i) => i.cliente_id === clienteId);
+          const altri = suoi.filter((i) => i.cliente_id !== clienteId);
+          return (
+            <li key={a.id}>
+              <button type="button" disabled={a.quantita === 0}
+                className={cn('flex w-full items-center justify-between gap-3 px-3 py-2 text-left', a.quantita === 0 ? 'cursor-not-allowed bg-amber-50' : 'hover:bg-muted', perLui && 'bg-amber-50')}
+                onClick={() => onScelto(a)}>
+                <span>
+                  <span className="font-medium">{a.descrizione}</span>
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    {[a.codice, nomeAzienda.get(a.azienda_id ?? ''), origine === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione].filter(Boolean).join(' · ')}
+                  </span>
+                  {perLui && <span className="block text-xs font-semibold text-amber-800">Già impegnato per questo cliente</span>}
+                  {altri.length > 0 && <span className="block text-xs font-semibold text-amber-800">Impegnato per {altri.map((i) => `${i.clienti?.nome ?? 'un cliente'} (${i.quantita})`).join(', ')}</span>}
                 </span>
-              </span>
-              <span className="shrink-0 text-sm">
-                <b>{a.quantita}</b> disp. · {euro(a.prezzo_vendita)}
-              </span>
-            </button>
-          </li>
-        ))}
+                <span className="shrink-0 text-sm">
+                  <b>{a.quantita}</b> disp. · {euro(a.prezzo_vendita)}
+                </span>
+              </button>
+            </li>
+          );
+        })}
         {elenco.length === 0 && (
           <li className="px-3 py-4 text-center text-sm text-muted-foreground">
             {articoli.some((a) => a.ubicazione === origine && a.quantita > 0)
@@ -267,11 +125,12 @@ export function NuovaVenditaPage() {
   const { profilo } = useSessione();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const articoli = useArticoli();
+  const articoliQuery = useArticoli();
+  const impegni = useImpegni();
   const aziende = useAziende();
   const sedi = useSedi();
 
-  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [cliente, setCliente] = useState<ClienteScelto | null>(null);
   const [consegna, setConsegna] = useState({ indirizzo: '', citta: '', piano: '', ascensore: null as boolean | null, autoscala: null as boolean | null, note: '' });
   const [allegati, setAllegati] = useState<File[]>([]);
   const [righe, setRighe] = useState<RigaBozza[]>([]);
@@ -287,19 +146,29 @@ export function NuovaVenditaPage() {
   const [conferma, setConferma] = useState(false);
   const [ordinaComunque, setOrdinaComunque] = useState<Record<string, string>>({});
 
+  // Per il cliente scelto contano anche i pezzi già impegnati a suo nome.
+  const articoli = useMemo(
+    () => ({ data: articoliQuery.data && articoliPerCliente(articoliQuery.data, impegni.data ?? [], cliente?.id ?? null) }),
+    [articoliQuery.data, impegni.data, cliente],
+  );
+  const disponibiliOra = (r: RigaBozza) => (r.articoloId ? articoli.data?.find((a) => a.id === r.articoloId)?.quantita ?? r.disponibili : r.disponibili);
+
   const nomeAzienda = useMemo(() => new Map((aziende.data ?? []).map((a) => [a.id, a.nome])), [aziende.data]);
   const nomeSede = useMemo(() => new Map((sedi.data ?? []).map((s) => [s.id, s.nome])), [sedi.data]);
   const totali = totaliBozza(righe, trasporto, acconto.importo);
   const giaScelti = new Set(righe.map(r => r.articoloId).filter(Boolean) as string[]);
+  const daUsare = (impegni.data ?? [])
+    .filter((i) => i.cliente_id === cliente?.id && !giaScelti.has(i.articolo_id))
+    .flatMap((impegno) => { const articolo = articoli.data?.find((a) => a.id === impegno.articolo_id); return articolo ? [{ impegno, articolo }] : []; });
   const similiPerRiga = new Map(righe.map(r => [r.chiave, cercaArticoliSimili(r, articoli.data ?? [], giaScelti)]));
-  const problemi = problemiBozza(cliente?.id ?? null, righe, sceglieSede && !sedeId, consegna);
+  const problemi = problemiBozza(cliente?.id ?? null, righe.map((r) => ({ ...r, disponibili: disponibiliOra(r) })), sceglieSede && !sedeId, consegna);
   righe.forEach((r, i) => {
     if ((similiPerRiga.get(r.chiave)?.length ?? 0) > 0 && ordinaComunque[r.chiave] !== chiaveVerificaArticolo(r)) {
       problemi.push(`Articolo ${i + 1}: verifica la merce simile in magazzino`);
     }
   });
 
-  function scegliCliente(c: Cliente | null) {
+  function scegliCliente(c: ClienteScelto | null) {
     setCliente(c);
     if (c) setConsegna((p) => ({ ...p, indirizzo: c.indirizzo ?? '', citta: c.citta ?? '', piano: c.piano ?? '', ascensore: c.ascensore }));
   }
@@ -310,7 +179,7 @@ export function NuovaVenditaPage() {
     if ((aziende.data ?? []).filter((a) => a.attivo).length === 0) setNuovaAzienda({ chiave, nome: '' });
   }
 
-  function aggiungiArticolo(origine: 'magazzino' | 'expo', a: Articolo) {
+  function aggiungiArticolo(origine: 'magazzino' | 'expo', a: Articolo, quantita = 1) {
     setRighe((r) => [
       ...r,
       {
@@ -320,7 +189,7 @@ export function NuovaVenditaPage() {
         codice: a.codice ?? '',
         descrizione: a.descrizione,
         aziendaId: a.azienda_id ?? '',
-        quantita: '1',
+        quantita: String(quantita),
         prezzo: a.prezzo_vendita != null ? String(a.prezzo_vendita) : '',
         disponibili: a.quantita,
       },
@@ -365,6 +234,7 @@ export function NuovaVenditaPage() {
         if (falliti.length) toast.error(`Vendita salvata, ma questi allegati non sono stati caricati: ${falliti.join(', ')}. Puoi riprovare dalla scheda della vendita.`);
       }
       void qc.invalidateQueries({ queryKey: ['articoli'] });
+      void qc.invalidateQueries({ queryKey: ['impegni'] });
       void qc.invalidateQueries({ queryKey: ['vendite'] });
       void qc.invalidateQueries({ queryKey: ['articoli-vendite'] });
       navigate(idVendita ? `/vendite/${idVendita}` : '/vendite');
@@ -372,6 +242,7 @@ export function NuovaVenditaPage() {
     onError: (e) => {
       toast.error(messaggioErrore(e, 'Salvataggio non riuscito: controlla i dati e riprova'));
       void qc.invalidateQueries({ queryKey: ['articoli'] });
+      void qc.invalidateQueries({ queryKey: ['impegni'] });
     },
   });
 
@@ -395,6 +266,17 @@ export function NuovaVenditaPage() {
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">1. Cliente</h2>
         <SceltaCliente cliente={cliente} onScelto={scegliCliente} />
+        {daUsare.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="flex items-center gap-1.5 font-semibold"><BookmarkCheck className="h-4 w-4" /> Merce già impegnata per questo cliente</p>
+            {daUsare.map(({ impegno, articolo }) => (
+              <div key={impegno.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-white p-2">
+                <span><b>{impegno.quantita} × {articolo.descrizione}</b>{impegno.nota && <span className="block text-xs">{impegno.nota}</span>}</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => aggiungiArticolo(articolo.ubicazione, articolo, impegno.quantita)}>Aggiungi alla vendita</Button>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card className="space-y-3 p-4">
@@ -447,8 +329,8 @@ export function NuovaVenditaPage() {
                   )}
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor={`qta-${r.chiave}`}>Quantità{r.disponibili !== null && <span className="text-muted-foreground"> (max {r.disponibili})</span>}</Label>
-                  <Input id={`qta-${r.chiave}`} type="number" min={1} max={r.disponibili ?? undefined} value={r.quantita} onChange={(e) => modifica(r.chiave, { quantita: e.target.value })} />
+                  <Label htmlFor={`qta-${r.chiave}`}>Quantità{disponibiliOra(r) !== null && <span className="text-muted-foreground"> (max {disponibiliOra(r)})</span>}</Label>
+                  <Input id={`qta-${r.chiave}`} type="number" min={1} max={disponibiliOra(r) ?? undefined} value={r.quantita} onChange={(e) => modifica(r.chiave, { quantita: e.target.value })} />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor={`prezzo-${r.chiave}`}>Prezzo cad. €</Label>
@@ -487,6 +369,8 @@ export function NuovaVenditaPage() {
             <SceltaMerce
               origine={scelta}
               articoli={articoli.data ?? []}
+              impegni={impegni.data ?? []}
+              clienteId={cliente?.id ?? null}
               nomeAzienda={nomeAzienda}
               nomeSede={nomeSede}
               giaScelti={giaScelti}

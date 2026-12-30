@@ -12,7 +12,7 @@ export const CAMPI: Record<string, string> = {
 };
 const NASCOSTI = new Set(['id', 'created_at', 'updated_at', 'registrato_il', 'incassato_il', 'incassato_da', 'registrato_da',
   'vendita_id', 'articolo_id', 'azienda_id', 'cliente_id', 'venditore_id', 'creato_da', 'caricato_da', 'percorso',
-  'ordinato_il', 'arrivato_il', 'consegnato_il']);
+  'ordinato_il', 'arrivato_il', 'consegnato_il', 'chiuso_il']);
 const IMPORTI = new Set(['importo', 'prezzo_unitario', 'prezzo_vendita', 'trasporto', 'sconto']);
 
 function valore(campo: string, v: unknown): string {
@@ -20,7 +20,7 @@ function valore(campo: string, v: unknown): string {
   if (typeof v === 'boolean') return v ? 'sì' : 'no';
   if (IMPORTI.has(campo)) return euro(Number(v));
   if (campo === 'metodo') return ETICHETTA_METODO[String(v)] ?? String(v);
-  if (campo === 'stato') return (ETICHETTA_STATO as Record<string, string>)[String(v)] ?? (v === 'incassato' ? 'Incassato (verde)' : v === 'da_incassare' ? 'Da incassare (rosso)' : String(v));
+  if (campo === 'stato') return (ETICHETTA_STATO as Record<string, string>)[String(v)] ?? (v === 'incassato' ? 'Incassato (verde)' : v === 'da_incassare' ? 'Da incassare (rosso)' : v === 'liberato' ? 'Impegno tolto' : v === 'venduto' ? 'Venduto' : v === 'attivo' ? 'Impegnato' : String(v));
   return String(v);
 }
 
