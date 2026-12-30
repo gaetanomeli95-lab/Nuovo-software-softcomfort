@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { BookmarkCheck, Minus, Package, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -223,7 +223,7 @@ export function MagazzinoPage() {
 
   const etichetteImpegno = (a: Articolo) =>
     (impegniArticolo.get(a.id) ?? []).map((i) => (
-      <div key={i.id} className="mt-1 flex w-fit items-center gap-1.5 sm:min-w-56 rounded-md border border-amber-400 bg-amber-100 py-0.5 pl-2 pr-1 text-xs text-amber-900">
+      <div key={i.id} className="mt-1 flex w-fit items-center gap-1.5 rounded-md border border-amber-400 bg-amber-100 py-0.5 pl-2 pr-1 text-xs text-amber-900">
         <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
         <span>
           <b>{i.quantita} {i.quantita === 1 ? 'impegnato' : 'impegnati'} per {i.clienti?.nome ?? 'cliente'}</b>
@@ -362,9 +362,10 @@ export function MagazzinoPage() {
           </thead>
           <tbody>
             {elenco.map((a) => (
-              <tr key={a.id} className={cn('border-b', impegniArticolo.has(a.id) && 'bg-amber-50')}>
+              <Fragment key={a.id}>
+              <tr className={cn(impegniArticolo.has(a.id) ? 'bg-amber-50' : 'border-b')}>
                 <td className="px-3 py-1.5 font-mono text-xs">{a.codice}</td>
-                <td className="px-3 py-1.5 font-medium">{a.descrizione}{etichetteImpegno(a)}</td>
+                <td className="px-3 py-1.5 font-medium">{a.descrizione}</td>
                 <td className="px-3 py-1.5">{nomeAzienda.get(a.azienda_id ?? '') ?? <span className="text-destructive">manca</span>}</td>
                 <td className="px-3 py-1.5">{ubicazione === 'expo' ? nomeSede.get(a.sede_id ?? '') : a.posizione}</td>
                 <td className="px-3 py-1.5">
@@ -382,6 +383,13 @@ export function MagazzinoPage() {
                   {azioni(a)}
                 </td>
               </tr>
+              {impegniArticolo.has(a.id) && (
+                <tr className="border-b bg-amber-50">
+                  <td />
+                  <td colSpan={vedeCosti ? 7 : 6} className="px-3 pb-2">{etichetteImpegno(a)}</td>
+                </tr>
+              )}
+              </Fragment>
             ))}
             {articoli.data && elenco.length === 0 && (
               <tr><td colSpan={vedeCosti ? 8 : 7} className="px-3 py-6 text-center text-muted-foreground">Nessun articolo.</td></tr>
