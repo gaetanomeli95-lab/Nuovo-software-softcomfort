@@ -341,6 +341,60 @@ do $$ begin
   assert private.livello() = 2, 'dopo l''azzeramento serve di nuovo il codice';
 end $$;
 
+\echo '--- Merce impegnata: impegno, blocco per gli altri, vendita al cliente, liberazione'
+begin;
+do $$
+declare
+  art uuid; cli uuid := 'dddddddd-0000-0000-0000-000000000001'; altro uuid; imp uuid; v uuid;
+  l1 text := '11111111-0000-0000-0000-000000000001'; l2 text := '11111111-0000-0000-0000-000000000003';
+  righe text := '[{"origine":"magazzino","articolo_id":"%s","quantita":%s,"prezzo_unitario":10}]';
+begin
+  perform set_config('request.jwt.claims', '{}', true);
+  insert into public.articoli (descrizione, azienda_id, quantita) values ('Prova impegno', 'bbbbbbbb-0000-0000-0000-000000000001', 3) returning id into art;
+  insert into public.clienti (nome) values ('Altro cliente') returning id into altro;
+  set local role authenticated;
+
+  perform set_config('request.jwt.claim.sub', l1, true);
+  begin perform public.impegna_articolo(art, cli, 1); raise exception 'DOVEVA FALLIRE: il livello 1 non impegna';
+  exception when insufficient_privilege then null; end;
+  begin insert into public.impegni (articolo_id, cliente_id, quantita) values (art, cli, 1); raise exception 'DOVEVA FALLIRE: scrittura diretta';
+  exception when insufficient_privilege then null; end;
+
+  perform set_config('request.jwt.claim.sub', l2, true);
+  imp := public.impegna_articolo(art, cli, 3, 'passa sabato');
+  assert (select quantita from public.articoli where id = art) = 0, 'i pezzi impegnati escono dai disponibili';
+  begin perform public.impegna_articolo(art, altro, 1); raise exception 'DOVEVA FALLIRE: niente da impegnare';
+  exception when check_violation then null; end;
+  begin update public.articoli set attivo = false where id = art; raise exception 'DOVEVA FALLIRE: articolo impegnato tolto';
+  exception when check_violation then null; end;
+  begin delete from public.clienti where id = cli; raise exception 'DOVEVA FALLIRE: cliente con impegno eliminato';
+  exception when check_violation or foreign_key_violation then null; end;
+
+  perform set_config('request.jwt.claim.sub', l1, true);
+  assert (select count(*) from public.impegni where id = imp) = 1, 'il livello 1 vede che è impegnato';
+  begin
+    perform public.crea_vendita(jsonb_build_object('cliente_id', altro, 'piano', 'Terra', 'autoscala', false, 'righe', format(righe, art, 1)::jsonb));
+    raise exception 'DOVEVA FALLIRE: venduto a un altro cliente';
+  exception when check_violation then null; end;
+  v := public.crea_vendita(jsonb_build_object('cliente_id', cli, 'piano', 'Terra', 'autoscala', false, 'righe', format(righe, art, 1)::jsonb));
+  assert (select quantita from public.articoli where id = art) = 0, 'la vendita usa il pezzo impegnato';
+  assert (select quantita from public.impegni where id = imp and stato = 'attivo') = 2, 'restano 2 impegnati';
+
+  perform set_config('request.jwt.claim.sub', l2, true);
+  perform public.libera_impegno(imp);
+  assert (select quantita from public.articoli where id = art) = 2, 'liberati i 2 rimasti';
+  begin perform public.libera_impegno(imp); raise exception 'DOVEVA FALLIRE: liberato due volte';
+  exception when no_data_found then null; end;
+  imp := public.impegna_articolo(art, cli, 1);
+  perform set_config('request.jwt.claim.sub', l1, true);
+  v := public.crea_vendita(jsonb_build_object('cliente_id', cli, 'piano', 'Terra', 'autoscala', false, 'righe', format(righe, art, 2)::jsonb));
+  assert (select stato from public.impegni where id = imp) = 'venduto', 'impegno chiuso dalla vendita';
+  assert (select quantita from public.articoli where id = art) = 0, 'un pezzo impegnato e uno libero venduti insieme';
+  reset role;
+  assert (select count(*) from private.coda_telegram where testo like 'Merce impegnata per %Prova impegno%') = 2, 'avviso Telegram';
+end $$;
+rollback;
+
 \echo '--- Copia notturna: comprende tutto e si può ripristinare identica'
 do $$ declare t text; diverse integer; copia jsonb; begin
   perform private.copia_notturna(); perform private.copia_notturna();

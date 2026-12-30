@@ -26,6 +26,7 @@ const TABELLE: Record<string, string> = {
   acconti: 'Pagamento',
   clienti: 'Cliente',
   articoli: 'Magazzino',
+  impegni: 'Merce impegnata',
   profili: 'Utente',
   vendita_allegati: 'Allegato',
   vendita_note: 'Nota vendita',
